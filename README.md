@@ -515,7 +515,7 @@ rules in [github-reusable-workflows](https://github.com/agusgonzaleznic/github-r
 As of 17 December 2026 none of these workflows has run on GitHub yet. On my machine the same
 commands pass with AWS provider 6.75.0: `validate` and the mocked tests on Terraform 1.8.5 and
 1.17.3 and on OpenTofu 1.8.9 and 1.13.11, and the Terratest suite on LocalStack 2026.12.0 with
-Terraform 1.17.3.
+Terraform 1.17.3 and with OpenTofu 1.13.11.
 
 ## 🤝 Contributing
 

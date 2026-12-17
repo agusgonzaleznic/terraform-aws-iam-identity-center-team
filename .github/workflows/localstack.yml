@@ -90,7 +90,9 @@ jobs:
         env:
           LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_TOKEN }}
         run: |
-          docker run -d --name localstack -p 4566:4566 -e LOCALSTACK_AUTH_TOKEN "$LOCALSTACK_IMAGE"
+          # LocalStack needs the Docker socket even to create a Lambda function.
+          docker run -d --name localstack -p 4566:4566 -e LOCALSTACK_AUTH_TOKEN \
+            -v /var/run/docker.sock:/var/run/docker.sock "$LOCALSTACK_IMAGE"
           for i in $(seq 1 60); do
             if curl -sf http://localhost:4566/_localstack/health >/dev/null; then
               echo "LocalStack is ready"; exit 0
