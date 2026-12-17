@@ -21,12 +21,12 @@ creates the same backend as ordinary resources you can read, plan and review.
 ![aws provider](https://img.shields.io/badge/AWS_provider-%3E%3D_6.75-555D6D?style=for-the-badge&labelColor=1A1D23)
 ![upstream](https://img.shields.io/badge/TEAM-v1.5.2-555D6D?style=for-the-badge&labelColor=1A1D23)
 <br>
-![ci](https://img.shields.io/badge/CI-fmt_%C2%B7_validate_%C2%B7_mocked_tests-555D6D?style=for-the-badge&labelColor=1A1D23)
+![ci](https://img.shields.io/badge/CI-fmt_%C2%B7_validate_%C2%B7_mocked_tests_%C2%B7_LocalStack-555D6D?style=for-the-badge&labelColor=1A1D23)
 ![licence](https://img.shields.io/badge/licence-Apache--2.0-555D6D?style=for-the-badge&labelColor=1A1D23)
 
 <br>
 
-**[Status](#-status) · [Quick start](#-quick-start) · [What it builds](#-what-it-builds) · [Deploying](#-from-zero-to-sign-in) · [Defaults](#-where-it-differs-from-upstream) · [Limits](#-what-it-doesnt-do) · [Reference](#-reference) · [Upstream](#-following-upstream) · [CI](#-what-ci-checks) · [Contributing](#-contributing) · [Releases](#-how-a-release-happens) · [Support](#-support-this-project) · [Licence](#-licence)**
+**[Status](#-status) · [Quick start](#-quick-start) · [What it builds](#-what-it-builds) · [Deploying](#-from-zero-to-sign-in) · [Security](#-security-model) · [Defaults](#-where-it-differs-from-upstream) · [Limits](#-what-it-doesnt-do) · [Reference](#-reference) · [Upstream](#-following-upstream) · [CI](#-what-ci-checks) · [Contributing](#-contributing) · [Releases](#-how-a-release-happens) · [Support](#-support-this-project) · [Licence](#-licence)**
 
 </div>
 
@@ -35,10 +35,15 @@ creates the same backend as ordinary resources you can read, plan and review.
 ## 🚦 Status
 
 **As of 17 December 2026 I have not applied this module to an AWS account, and no version is
-released.** It passes `validate` and its tests against a mocked AWS provider, with Terraform and
-with OpenTofu, and the web app builds against its outputs. That shows the module is wired correctly. It doesn't show that TEAM
-works once deployed. Treat your first apply as a test, in an organization or account you can afford
-to break, and tell me what you find.
+released.** It has been applied to [LocalStack](https://www.localstack.cloud/), an emulator, where
+all of it creates except the CloudTrail Lake event data store, which LocalStack doesn't offer. It
+passes `validate` and its tests against a mocked AWS provider, with Terraform and with OpenTofu, and
+the web app builds against its outputs.
+
+That shows the module is wired correctly and that an emulator accepts every request it makes. It
+doesn't show that TEAM works once deployed: nobody has signed in, sent a request or been granted
+access through it. Treat your first apply as a test, in an organization or account you can afford
+to break, and tell me what you find. Read the [security model](#-security-model) before you do.
 
 ## 🧭 What this is
 
@@ -145,8 +150,11 @@ flowchart TD
 
 The API is the part upstream never writes down. Its schema uses Amplify directives such as `@model`
 and `@auth`, which the Amplify CLI expands into resolvers while it deploys. I run that same expansion
-offline, with Amplify's own transformer and upstream's feature flags, and keep the result in
-`appsync/`: the compiled schema, 334 mapping templates and a manifest that `appsync.tf` loops over.
+offline, with upstream's feature flags and the transformer release the CLI itself runs
+(`@aws-amplify/graphql-transformer` 1.8.7, which `amplify-category-api` pins exactly). The result is
+in `appsync/`: the compiled schema, 336 mapping templates and a manifest that `appsync.tf` loops
+over. One line of the generated templates is changed on purpose, described
+[below](#-where-it-differs-from-upstream).
 
 ## 🚀 From zero to sign-in
 
@@ -208,6 +216,60 @@ The script needs Node.js, npm, jq, zip, curl and the AWS CLI with credentials fo
 It refuses an upstream checkout at any other commit. Run it again whenever an apply changes the
 `frontend` output.
 
+## 🔐 Security model
+
+TEAM hands out access to your AWS accounts, so the account it runs in is as sensitive as the
+organization itself. An independent review of this module on 17 December 2026 found the points
+below. The ones the module could fix are fixed, and listed in the
+[next section](#-where-it-differs-from-upstream). These are the ones you have to know about,
+because they come from how TEAM works or from upstream's code, which the module doesn't patch.
+
+**Who is as powerful as an organization administrator.** In the TEAM account, anyone who can do one
+of these can give themselves any permission set on any account:
+
+| They can | Because |
+|---|---|
+| Write to the `requests`, `Eligibility` or `Approvers` tables | The router acts on what the tables say |
+| Start, change or replace a state machine, or pass its role | The grant state machine creates account assignments |
+| Change a function's code or pass its role | The router starts the state machines, and others decide eligibility |
+| Change the user pool, its SAML provider or the pre token generation function | They decide who is a TEAM administrator |
+| Deploy to the Amplify app | The web app holds every signed-in user's token |
+| Read the Lambda log groups | See the note on tokens below |
+
+Keep that account small, and treat write access to it as access to everything.
+
+**What every signed-in user can see.** Upstream's API lets any signed-in user subscribe to every
+request as it's created and updated, with its requester, account, role, justification and approvers.
+Any signed-in user can also list all Identity Center users and groups, all accounts and all
+eligibility policies. Owner checks apply to queries, not to these.
+
+**Approvers must not be able to request what they approve.** The only guard against approving your
+own request compares e-mail addresses in the router function. A person who is both a requester and
+a member of the approver group for the same account can turn a colleague's rejection of their
+request into an approval, and the record then names the colleague. Build approver groups so that
+nobody approves for an account they can request.
+
+**`enable_machine_auth` widens the circle.** The client secret it creates makes its holder a TEAM
+administrator. Anyone who may call `cognito-idp:DescribeUserPoolClient` on the pool can read that
+secret, and so can anyone who can read your Terraform state. Leave it off unless you need it, and
+if you turn it on, deny that action to everyone but the automation.
+
+**Tokens and logs.** Two of upstream's functions print the event they receive. The generated API
+used to pass the caller's token to every function inside that event; this module removes it. The
+functions still log who called and with which arguments, for 365 days by default.
+
+**Session log queries.** Any signed-in user can create a session record and read the CloudTrail Lake
+query built from it. Upstream builds that query by joining strings. The module limits the functions
+to the one event data store TEAM uses, so the reach is that store and the cost of the queries.
+
+**Destroying the module during a session leaves the access in place.** Removal is a step of the
+running grant execution. Stop that execution, or destroy the state machines, and the account
+assignment stays until somebody deletes it.
+
+**What you ship is what's in the repository.** The Lambda zips are committed. CI rebuilds them, and
+every resolver template, from upstream's own commit and from hash-pinned dependencies, and fails on
+any difference. I haven't read the third-party packages inside the zips.
+
 ## 🔒 Where it differs from upstream
 
 On purpose:
@@ -217,7 +279,15 @@ On purpose:
 | Deployment role | An Amplify service role with `AdministratorAccess` builds the backend | No such role. Terraform creates the resources with whatever identity you run it as |
 | Source repository | CodeCommit, or an external repository with a token in Secrets Manager | None |
 | Self sign-up in Cognito | Open | Off. Only people arriving from Identity Center, or created by an administrator, get an account |
+| Sign-in flows of the web client | Password and custom flows allowed, as Cognito's default | Refresh only. People sign in through the hosted UI and the SAML provider |
+| What the API passes to a function | The whole HTTP request, with the caller's token in its headers | Not the request. This is the one line changed in the generated templates; no function reads it |
+| Asking the API for its schema | Allowed | Introspection is off |
 | Lambda permissions on tables | Wildcards such as `table/Settings-*` | The ARN of each table the function uses |
+| Roles of the state machines and of the API's data sources | Any state machine or API in the account can be given them | Each role can only be assumed for its own state machine, or for this API |
+| IAM actions of the grant and revoke state machines | Create, change and delete any role in the account | Only the roles Identity Center manages (`aws-reserved/sso.amazonaws.com`) |
+| CloudTrail Lake queries | On every event data store | On the one TEAM uses |
+| Stream records a function can't process | Dropped after three tries | Kept in the dead-letter queue |
+| Event data store | Unencrypted with a key of yours, no termination protection | The module's key, termination protection on (`cloudtrail_termination_protection`) |
 | Pre token generation function | May call the API and gets its ID and URL | Gets neither. Its code uses neither, and the user pool and the API would otherwise depend on each other |
 | Encryption at rest | AWS owned and AWS managed keys; the function log groups aren't encrypted with a key | One customer managed key for everything. Its policy lets a principal of the account use it only through DynamoDB, SNS, SQS, Lambda and CloudWatch Logs |
 | Log groups | Created by the services, kept for ever. The state machines' group keeps 14 days | Created here, kept for `log_retention_in_days` (365 by default) |
@@ -228,25 +298,23 @@ On purpose:
 
 Kept as upstream has it, and worth knowing before you apply:
 
-- **The grant and revoke state machines may create, change and delete IAM roles in the TEAM
-  account** (`iam:CreateRole`, `iam:DeleteRole`, `iam:AttachRolePolicy`, `iam:PutRolePolicy` and
-  more, on every resource). Upstream grants this so that Identity Center can provision a permission
-  set while it makes an assignment.
-- **The event data store keeps events for 7 days** (`cloudtrail_retention_days`), and it's created
-  without termination protection.
+- **The event data store keeps events for 7 days** (`cloudtrail_retention_days`). With
+  `cloudtrail_organization_enabled` it takes in the management events of every account, which is
+  what you pay for.
 - **`ses:SendEmail` is allowed on every identity** for the notifications function and four of the
   state machines.
+- **The functions read Identity Center, Organizations and the identity store with wildcard
+  resources**, as upstream grants them. Those are read actions.
 
-One difference I didn't choose. The resolvers come from `@aws-amplify/graphql-transformer` 2.5.3,
-the newest release on 17 December 2026. Upstream builds with Amplify CLI 14.0.0, which installs
-whichever transformer release is current at build time. Their generated resolver code can differ
-from mine.
+Two of my changes could turn out too tight, and only a real account will tell. If the grant state
+machine fails with an IAM error when it assigns access into the TEAM account itself, the role path
+above is the place to look. If a table, the topic or a log group can't use the key, look at the key
+policy in `kms.tf`.
 
 ## 🧱 What it doesn't do
 
-- **It hasn't run in a real account.** See [status](#-status). The customer managed key is the
-  part I'd watch first: a table, a stream, a topic or a log group that can't use the key fails only
-  when AWS is asked.
+- **It hasn't run in a real account.** See [status](#-status).
+- **No fix for upstream's weaknesses.** The [security model](#-security-model) lists them.
 - **No Identity Center application.** Step 3 above is by hand, because the API doesn't offer it.
 - **No frontend in the plan.** Terraform creates the hosting. A script uploads the app.
 - **No custom domain association.** `custom_domain` sets the sign-in redirect URLs to your host
@@ -326,9 +394,10 @@ No modules.
 | [aws_sns_topic.notifications](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sns_topic) | resource |
 | [aws_sqs_queue.lambda_dead_letters](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sqs_queue) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
-| [aws_iam_policy_document.appsync_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.appsync_data_sources](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.appsync_data_sources_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.appsync_logs_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.identity_pool_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
@@ -346,10 +415,11 @@ No modules.
 | <a name="input_cloudtrail_event_data_store_arn"></a> [cloudtrail\_event\_data\_store\_arn](#input\_cloudtrail\_event\_data\_store\_arn) | ARN of an existing CloudTrail Lake event data store to query for session activity. Null creates one. | `string` | `null` | no |
 | <a name="input_cloudtrail_organization_enabled"></a> [cloudtrail\_organization\_enabled](#input\_cloudtrail\_organization\_enabled) | Collect events from every account in the organization. Needs the account to be the management account or a CloudTrail delegated administrator. | `bool` | `true` | no |
 | <a name="input_cloudtrail_retention_days"></a> [cloudtrail\_retention\_days](#input\_cloudtrail\_retention\_days) | Retention of the event data store this module creates. Upstream uses 7. | `number` | `7` | no |
-| <a name="input_cognito_domain_prefix"></a> [cognito\_domain\_prefix](#input\_cognito\_domain\_prefix) | Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses the value of name, a hyphen and the account ID. | `string` | `null` | no |
+| <a name="input_cloudtrail_termination_protection"></a> [cloudtrail\_termination\_protection](#input\_cloudtrail\_termination\_protection) | Protect the event data store this module creates from deletion. It holds the record of what people did with elevated access. Upstream leaves it off. | `bool` | `true` | no |
+| <a name="input_cognito_domain_prefix"></a> [cognito\_domain\_prefix](#input\_cognito\_domain\_prefix) | Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses the value of name, a hyphen and ten characters derived from the account ID. | `string` | `null` | no |
 | <a name="input_custom_domain"></a> [custom\_domain](#input\_custom\_domain) | Host name the app is served on, for example team.example.com. Used for the sign-in redirect URLs. Null uses the Amplify default domain. The domain association itself is not managed here. | `string` | `null` | no |
 | <a name="input_deletion_protection"></a> [deletion\_protection](#input\_deletion\_protection) | Protect the DynamoDB tables and the Cognito user pool from deletion. | `bool` | `true` | no |
-| <a name="input_enable_machine_auth"></a> [enable\_machine\_auth](#input\_enable\_machine\_auth) | Create the Cognito resource server and client\_credentials app client that upstream's api-machine-auth.sh creates, for managing TEAM policies from automation. | `bool` | `false` | no |
+| <a name="input_enable_machine_auth"></a> [enable\_machine\_auth](#input\_enable\_machine\_auth) | Create the Cognito resource server and client\_credentials app client that upstream's api-machine-auth.sh creates, for managing TEAM policies from automation. Its secret makes the holder a TEAM administrator, and anyone who may call cognito-idp:DescribeUserPoolClient on the pool, or read the Terraform state, can read the secret. | `bool` | `false` | no |
 | <a name="input_idc_login_url"></a> [idc\_login\_url](#input\_idc\_login\_url) | IAM Identity Center access portal URL, for example https://d-1234567890.awsapps.com/start. Shown in the app and used in notifications. | `string` | n/a | yes |
 | <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | Retention of the Lambda, AppSync and Step Functions log groups. | `number` | `365` | no |
 | <a name="input_name"></a> [name](#input\_name) | Prefix for every resource name. Change it to run more than one copy in an account and Region. | `string` | `"team"` | no |
@@ -384,6 +454,7 @@ a rerun and a diff:
 git -C upstream fetch --tags && git -C upstream checkout <tag>
 tools/sync-upstream.sh upstream   # Lambda sources, state machines, the compiled API, UPSTREAM
 tools/build-lambdas.py            # the zips in lambda/dist; --lock refreshes the dependency pins
+tools/build-lambdas.py --check    # what CI runs: the zips match the sources and the pins
 terraform init -backend=false && terraform test
 ```
 
@@ -393,7 +464,7 @@ terraform init -backend=false && terraform test
 | `lambda/dist/` | One zip per function, with its dependencies | `tools/build-lambdas.py` |
 | `stepfunctions/` | The 5 state machine definitions | `tools/sync-upstream.sh` |
 | `appsync/` | The compiled schema, the mapping templates and the manifest | `tools/sync-upstream.sh`, through `tools/appsync-compile` |
-| `tools/lambda-deps/` | Exact versions of every Python and npm dependency | `tools/build-lambdas.py --lock` |
+| `tools/lambda-deps/` | Every Python and npm dependency, with its exact version and hash | `tools/build-lambdas.py --lock` |
 
 The zips are committed so that an apply needs neither pip nor npm, and they're reproducible:
 rebuilding without a source or pin change gives the same bytes. The scripts don't read upstream's
@@ -403,28 +474,48 @@ environment variables and permissions, and `amplify/backend/custom` with the mat
 
 ## 🧪 What CI checks
 
-The pipeline in `.github/workflows/pipeline.yml` runs on every push to `main` and every pull request
-to `main`, with Terraform 1.17.3 and OpenTofu 1.13.11:
+Two workflows run on every push to `main` and every pull request to `main`, with Terraform 1.17.3
+and OpenTofu 1.13.11. Neither has credentials for an AWS account.
+
+`.github/workflows/pipeline.yml`:
 
 | Job | Runs |
 |---|---|
 | Format check | `terraform fmt -check -recursive -diff` |
 | Validate, for each tool (6 jobs) | `init -backend=false -upgrade` and `validate` in the root, in `modules/delegated-admin` and in `examples/basic` |
 | Test, for each tool (2 jobs) | `terraform test` or `tofu test`, which applies the whole module against a mocked AWS provider in four configurations |
+| Vendored files match upstream | Checks out upstream at the commit in `UPSTREAM`, regenerates the Lambda sources, the state machines and the API artifacts, and fails on any difference. Then rebuilds every Lambda zip from hash-pinned dependencies and compares the files inside with the committed zips |
 | Release | On a pull request, says what the merge releases; on `main`, tags and releases it |
 
-A second workflow, `.github/workflows/markdown-lint.yml`, lints every Markdown file with the shared
+`.github/workflows/localstack.yml`:
+
+| Job | Runs |
+|---|---|
+| Apply to LocalStack, for each tool (2 jobs) | The [Terratest](https://terratest.gruntwork.io/) suite in `test/`: applies `examples/localstack` to a LocalStack container, checks what exists through the AWS APIs, plans again and destroys |
+
+The Terratest suite asks LocalStack, not the plan, whether every table, log group, queue and topic
+uses the module's key, whether every function has tracing, the dead-letter queue and its own role,
+whether the API has each resolver of the manifest with the right admin roles and no token passed
+on, whether the user pool refuses self sign-up and password flows, and whether each state machine's
+role is tied to that state machine. It needs the LocalStack image with the paid services, so the
+workflow reads the token from the repository secret `LOCALSTACK_TOKEN`. A pull request from a fork
+gets no secrets, and there the job says so and passes without running.
+
+What none of this proves:
+
+- LocalStack isn't AWS. It doesn't offer CloudTrail Lake, it accepts a sign-up that AWS would
+  refuse, it forgets a state machine's tracing setting, and it doesn't check IAM or key policies the
+  way AWS does. A wrong permission still shows only in a real account.
+- No job signs in, sends a request or runs a function.
+- The module declares `>= 1.8` for both tools, and CI runs only the newest of each.
+
+A third workflow, `.github/workflows/markdown-lint.yml`, lints every Markdown file with the shared
 rules in [github-reusable-workflows](https://github.com/agusgonzaleznic/github-reusable-workflows).
 
-The tests need no credentials and create nothing. They catch a broken reference, a missing manifest
-entry, a placeholder left in a mapping template, a resolver that names the wrong role or a resource
-left without the module's key. They can't
-catch a wrong permission or a request AWS would reject, because no request reaches AWS. No job
-rebuilds the Lambda zips or the API artifacts to compare them with what's committed.
-
-The module declares `>= 1.8` for both tools, and CI runs only the newest of each. As of 17 December
-2026 neither workflow has run on GitHub yet. The same commands pass on my machine with AWS provider
-6.75.0 on Terraform 1.8.5 and 1.17.3 and on OpenTofu 1.8.9 and 1.13.11.
+As of 17 December 2026 none of these workflows has run on GitHub yet. On my machine the same
+commands pass with AWS provider 6.75.0: `validate` and the mocked tests on Terraform 1.8.5 and
+1.17.3 and on OpenTofu 1.8.9 and 1.13.11, and the Terratest suite on LocalStack 2026.12.0 with
+Terraform 1.17.3.
 
 ## 🤝 Contributing
 
@@ -465,8 +556,17 @@ Neither scanner reported the wildcard IAM statements listed
 [above](#-where-it-differs-from-upstream), which `lambda.tf` and `stepfunctions.tf` build from
 lists. A pass says nothing about them.
 
+To run the LocalStack suite yourself, start LocalStack with your own auth token and run the tests:
+
+```sh
+LOCALSTACK_AUTH_TOKEN=... localstack start -d
+cd test && go test -v -timeout 45m ./...
+```
+
+Set `TERRAFORM_BINARY=tofu` to run it with OpenTofu.
+
 A change to `lambda/src`, `stepfunctions` or `appsync` belongs upstream, not here: the next sync
-would overwrite it.
+would overwrite it, and the "Vendored files match upstream" job fails on it.
 
 ## 🔁 How a release happens
 
@@ -474,10 +574,10 @@ The merge of a pull request is the release. Nobody pushes a tag by hand.
 
 ```mermaid
 flowchart TD
-    A["Open a pull request"] --> B{"Does it change the module's .tf files,<br/>the vendored folders, modules/, examples/,<br/>tools/, README.md, LICENSE or release.yml?"}
+    A["Open a pull request"] --> B{"Does it change the module's .tf files,<br/>the vendored folders, modules/, examples/,<br/>tools/, test/, README.md, LICENSE or release.yml?"}
     B -->|no| C["Merge: nothing is released"]
     B -->|yes| D["Merge to main"]
-    D --> E["Format check, validation and tests pass on main"]
+    D --> E["Format check, validation, tests and<br/>the vendored files check pass on main"]
     E --> F["The Release job tags the next minor version,<br/>or the next major one with the label breaking"]
     F --> G["release.yml publishes the GitHub release"]
     G --> H["The Terraform Registry reads the tag<br/>through the repository webhook"]
