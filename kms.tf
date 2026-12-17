@@ -1,11 +1,15 @@
 # One customer managed key for everything the module stores: the tables, the
-# SNS topic, the dead-letter queue, the Lambda environment variables and every
-# log group.
+# SNS topic, the dead-letter queue, the Lambda environment variables, every log
+# group and the event data store.
 #
 # The policy follows the pattern of the AWS managed keys: any principal of this
 # account may use the key, but only through the services listed, and only if
 # its own IAM policy lets it use that service's resource. So a role that may
 # read a table can decrypt the table, and nothing else can.
+#
+# That means the key adds no separation between principals inside the account:
+# whoever IAM lets read a table reads it decrypted. What it gives is a key you
+# own, can audit in CloudTrail and can disable.
 
 locals {
   kms_via_services = [for s in ["dynamodb", "sns", "sqs", "lambda"] : "${s}.${local.region}.amazonaws.com"]
@@ -34,7 +38,6 @@ data "aws_iam_policy_document" "kms" {
       "kms:Decrypt",
       "kms:ReEncrypt*",
       "kms:GenerateDataKey*",
-      "kms:CreateGrant",
       "kms:DescribeKey",
     ]
     resources = ["*"]
@@ -54,6 +57,54 @@ data "aws_iam_policy_document" "kms" {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = local.kms_via_services
+    }
+  }
+
+  # Grants only when an AWS service asks for one on the caller's behalf, as
+  # DynamoDB and Lambda do. Nobody can hand the key to another principal.
+  statement {
+    sid       = "GrantsForServices"
+    actions   = ["kms:CreateGrant"]
+    resources = ["*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:CallerAccount"
+      values   = [local.account_id]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = local.kms_via_services
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "kms:GrantIsForAWSResource"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid       = "CloudTrailLake"
+    actions   = ["kms:GenerateDataKey", "kms:Decrypt", "kms:DescribeKey"]
+    resources = ["*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudtrail.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
     }
   }
 

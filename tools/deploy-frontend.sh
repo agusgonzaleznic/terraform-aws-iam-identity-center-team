@@ -10,6 +10,11 @@
 # matches the API this module deploys. It is copied before building and left
 # untouched. Needs: node, npm, jq, zip, curl and, unless --build-only, the AWS
 # CLI with credentials for the TEAM account.
+#
+# The build runs upstream's code and its dependencies. To keep that away from
+# credentials for the account that administers Identity Center, build with
+# --build-only in a shell without them, or give the publishing step a role that
+# can only call amplify:CreateDeployment and amplify:StartDeployment on this app.
 set -euo pipefail
 
 build_only=false
@@ -46,7 +51,8 @@ echo "==> Writing src/aws-exports.js and src/parameters.json"
 jq '.parameters' "$config" > "$work/src/parameters.json"
 
 echo "==> Building"
-(cd "$work" && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+# No install scripts: the app has hundreds of dependencies, and this shell may hold credentials.
+(cd "$work" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run build >/dev/null)
 (cd "$work/build" && zip -q -r "$work/build.zip" .)
 echo "    $(du -h "$work/build.zip" | cut -f1) zipped"
 

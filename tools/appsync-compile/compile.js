@@ -14,6 +14,10 @@
 //   __AUTH_ROLE_NAME__ __UNAUTH_ROLE_NAME__ __IDENTITY_POOL_ID__
 //   __ADMIN_ROLES__ (a VTL list literal)
 //   __TABLE_PREFIX__<table key> (a DynamoDB table name)
+//
+// The transformer version is the one the Amplify CLI itself runs: amplify-category-api, which CLI
+// 14.0.0 installs, pins @aws-amplify/graphql-transformer exactly (1.8.7 in 5.15.8, the npm dist-tag
+// api-plugin-stable). A newer transformer generates different pipelines from the same schema.
 
 const fs = require('fs');
 const path = require('path');
@@ -79,6 +83,10 @@ executeTransform({
   nestedStackProvider: { provide: (scope, name) => new cdk.NestedStack(scope, name) },
   assetProvider: {
     provide: (scope, name, props) => {
+      // Two different templates under one name would make one of them silently win.
+      if (assets[props.fileName] !== undefined && assets[props.fileName] !== props.fileContent) {
+        throw new Error(`two different templates are both named ${props.fileName}`);
+      }
       assets[props.fileName] = props.fileContent;
       return { assetHash: 'x', httpUrl: `https://ASSET/${props.fileName}`, s3BucketName: 'ASSET', s3ObjectKey: props.fileName, s3ObjectUrl: `s3://ASSET/${props.fileName}` };
     },
@@ -117,7 +125,7 @@ executeTransform({
     enableAutoIndexQueryNames: false,
     respectPrimaryKeyAttributesOnConnectionField: false,
     enableSearchNodeToNodeEncryption: false,
-    enableSearchEncryptionAtRest: false,
+    enableGen2Migration: false,
   },
 });
 
@@ -216,8 +224,22 @@ const refOf = (v, file) => {
 
 const templates = {}; // relative path -> content
 const adminRolesLiteral = new RegExp(`\\[\\s*"${ADMIN_ROLE_MARK}"\\s*\\]`, 'g');
+// The one deliberate change to what the transformer generates. Its Lambda invoke template passes the
+// whole HTTP request to the function, headers included, so the caller's token reaches every function
+// behind the API, and two of upstream's functions print their event to CloudWatch Logs. No function
+// reads event.request, so the line is dropped.
+const requestLine = /^\s*"request": \$util\.toJson\(\$ctx\.request\),\n/m;
+let requestLinesDropped = 0;
 function finish(text) {
-  const out = text.replace(adminRolesLiteral, '__ADMIN_ROLES__');
+  let out = text.replace(adminRolesLiteral, '__ADMIN_ROLES__');
+  if (/"operation": "Invoke"/.test(out)) {
+    if (!requestLine.test(out)) throw new Error(`Lambda invoke template without the expected request line: ${out.slice(0, 200)}`);
+    out = out.replace(requestLine, '');
+    requestLinesDropped += 1;
+  }
+  if (out.includes('$ctx.request') || out.includes('$context.request')) {
+    throw new Error(`template still passes the HTTP request on: ${out.slice(0, 200)}`);
+  }
   for (const leftover of [ADMIN_ROLE_MARK, ENV, '__USER_POOL_ID__', 'ASSET']) {
     if (out.includes(leftover)) throw new Error(`template still contains ${leftover}: ${out.slice(0, 200)}`);
   }
@@ -348,6 +370,7 @@ for (const [rel, content] of Object.entries(templates)) {
 }
 fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
+if (requestLinesDropped === 0) throw new Error('no Lambda invoke template was found');
 console.log(
   `tables=${Object.keys(manifest.tables).length} data_sources=${Object.keys(manifest.data_sources).length} ` +
     `functions=${Object.keys(manifest.functions).length} resolvers=${Object.keys(manifest.resolvers).length} templates=${Object.keys(templates).length}`,

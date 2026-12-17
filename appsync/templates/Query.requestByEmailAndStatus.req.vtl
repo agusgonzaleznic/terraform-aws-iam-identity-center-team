@@ -17,33 +17,6 @@
 } )
 #end
 ## [Start] Applying Key Condition **
-#if( !$util.isNull($ctx.args.status) )
-  #set( $keyConditionOperatorCount = 0 )
-  #if( !$util.isNull($ctx.args.status.beginsWith) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( !$util.isNull($ctx.args.status.between) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( !$util.isNull($ctx.args.status.eq) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( !$util.isNull($ctx.args.status.lt) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( !$util.isNull($ctx.args.status.le) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( !$util.isNull($ctx.args.status.gt) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( !$util.isNull($ctx.args.status.ge) )
-    #set( $keyConditionOperatorCount = $keyConditionOperatorCount + 1 )
-  #end
-  #if( $keyConditionOperatorCount > 1 )
-    $util.error("KeyConditionExpressions must only contain one condition per key. Provide a single operator (one of eq, lt, le, gt, ge, beginsWith, between) on the sort key argument.", "InvalidArgumentsError")
-  #end
-#end
 #if( !$util.isNull($ctx.args.status) && !$util.isNull($ctx.args.status.beginsWith) )
   #set( $modelQueryExpression.expression = "$modelQueryExpression.expression AND begins_with(#sortKey, :sortKey)" )
   $util.qr($modelQueryExpression.expressionNames.put("#sortKey", "status"))

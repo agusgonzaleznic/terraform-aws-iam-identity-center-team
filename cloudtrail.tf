@@ -13,7 +13,8 @@ resource "aws_cloudtrail_event_data_store" "this" {
   multi_region_enabled           = true
   organization_enabled           = var.cloudtrail_organization_enabled
   retention_period               = var.cloudtrail_retention_days
-  termination_protection_enabled = false
+  termination_protection_enabled = var.cloudtrail_termination_protection
+  kms_key_id                     = aws_kms_key.this.arn
   suspend                        = var.cloudtrail_audit_logs == "none"
 
   advanced_event_selector {

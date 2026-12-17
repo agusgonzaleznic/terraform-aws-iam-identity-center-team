@@ -113,6 +113,50 @@ jobs:
       - name: Test
         run: ${{ matrix.tool }} test
 
+  # Everything copied or generated from upstream is rebuilt from upstream's own commit and compared with
+  # what is committed. A pull request that changes a Lambda zip, a resolver template or a state machine
+  # without the matching change at the source fails here. Review cannot see inside a zip; this can.
+  vendored:
+    name: Vendored files match upstream
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the upstream commit
+        id: upstream
+        run: |
+          echo "commit=$(sed -n 's/^commit: //p' UPSTREAM)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout upstream at that commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aws-samples/iam-identity-center-team
+          ref: ${{ steps.upstream.outputs.commit }}
+          path: .upstream
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Regenerate the sources, state machines and API artifacts
+        run: tools/sync-upstream.sh .upstream
+
+      - name: Compare with what is committed
+        run: git diff --exit-code -- lambda/src stepfunctions appsync UPSTREAM
+
+      - name: Rebuild the Lambda zips and compare their contents
+        run: python tools/build-lambdas.py --check
+
   # The version comes from the tags: the next minor version, or the next major one when a merged pull
   # request has the label "breaking". The registry shows README.md, so it ships too.
   check-version:
@@ -146,6 +190,7 @@ jobs:
         LICENSE
         NOTICE
         UPSTREAM
+        test/
         .github/workflows/release.yml
 
   # Tags the next version on the merge when what ships changed, then runs release.yml on the tag and
@@ -153,7 +198,7 @@ jobs:
   release:
     name: Release
     if: github.event_name == 'push'
-    needs: [check-format, validations, tests]
+    needs: [check-format, validations, tests, vendored]
     uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@955e71439324eece3f638134149ab208cb4a9b5d # v1.15.0
     permissions:
       contents: write
@@ -184,4 +229,5 @@ jobs:
         LICENSE
         NOTICE
         UPSTREAM
+        test/
         .github/workflows/release.yml

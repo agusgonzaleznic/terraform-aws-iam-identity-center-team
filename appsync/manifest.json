@@ -406,11 +406,11 @@
       "request_template": "Mutation.createApprovers.auth.1.req.vtl",
       "response_template": "inline/MutationcreateApproversauth0Function.res.vtl"
     },
-    "MutationcreateApproversinit1Function": {
+    "MutationcreateApproversinit0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.createApprovers.init.1.req.vtl",
-      "response_template": "inline/MutationcreateApproversinit1Function.res.vtl"
+      "response_template": "inline/MutationcreateApproversinit0Function.res.vtl"
     },
     "MutationcreateEligibilityauth0Function": {
       "data_source": "NONE_DS",
@@ -418,11 +418,11 @@
       "request_template": "Mutation.createEligibility.auth.1.req.vtl",
       "response_template": "inline/MutationcreateEligibilityauth0Function.res.vtl"
     },
-    "MutationcreateEligibilityinit1Function": {
+    "MutationcreateEligibilityinit0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.createEligibility.init.1.req.vtl",
-      "response_template": "inline/MutationcreateEligibilityinit1Function.res.vtl"
+      "response_template": "inline/MutationcreateEligibilityinit0Function.res.vtl"
     },
     "MutationcreateRequestsauth0Function": {
       "data_source": "NONE_DS",
@@ -436,17 +436,17 @@
       "request_template": "Mutation.createRequests.init.1.req.vtl",
       "response_template": "inline/MutationcreateRequestsinit0Function.res.vtl"
     },
-    "MutationcreateRequestsinit1Function": {
-      "data_source": "NONE_DS",
-      "function_version": "2018-05-29",
-      "request_template": "Mutation.createRequests.init.1.req.vtl",
-      "response_template": "inline/MutationcreateRequestsinit1Function.res.vtl"
-    },
     "MutationcreateSessionsauth0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.createSessions.auth.1.req.vtl",
       "response_template": "inline/MutationcreateSessionsauth0Function.res.vtl"
+    },
+    "MutationcreateSessionsinit0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createSessions.init.1.req.vtl",
+      "response_template": "inline/MutationcreateSessionsinit0Function.res.vtl"
     },
     "MutationcreateSettingsauth0Function": {
       "data_source": "NONE_DS",
@@ -454,11 +454,11 @@
       "request_template": "Mutation.createSettings.auth.1.req.vtl",
       "response_template": "inline/MutationcreateSettingsauth0Function.res.vtl"
     },
-    "MutationcreateSettingsinit1Function": {
+    "MutationcreateSettingsinit0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.createSettings.init.1.req.vtl",
-      "response_template": "inline/MutationcreateSettingsinit1Function.res.vtl"
+      "response_template": "inline/MutationcreateSettingsinit0Function.res.vtl"
     },
     "MutationdeleteApproversauth0Function": {
       "data_source": "ApproversTable",
@@ -502,11 +502,11 @@
       "request_template": "Mutation.updateApprovers.auth.1.req.vtl",
       "response_template": "Mutation.updateApprovers.auth.1.res.vtl"
     },
-    "MutationupdateApproversinit1Function": {
+    "MutationupdateApproversinit0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.updateApprovers.init.1.req.vtl",
-      "response_template": "inline/MutationupdateApproversinit1Function.res.vtl"
+      "response_template": "inline/MutationupdateApproversinit0Function.res.vtl"
     },
     "MutationupdateEligibilityauth0Function": {
       "data_source": "EligibilityTable",
@@ -514,11 +514,11 @@
       "request_template": "Mutation.updateEligibility.auth.1.req.vtl",
       "response_template": "Mutation.updateEligibility.auth.1.res.vtl"
     },
-    "MutationupdateEligibilityinit1Function": {
+    "MutationupdateEligibilityinit0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.updateEligibility.init.1.req.vtl",
-      "response_template": "inline/MutationupdateEligibilityinit1Function.res.vtl"
+      "response_template": "inline/MutationupdateEligibilityinit0Function.res.vtl"
     },
     "MutationupdateRequestsauth0Function": {
       "data_source": "requestsTable",
@@ -532,17 +532,17 @@
       "request_template": "Mutation.updateRequests.init.1.req.vtl",
       "response_template": "inline/MutationupdateRequestsinit0Function.res.vtl"
     },
-    "MutationupdateRequestsinit1Function": {
-      "data_source": "NONE_DS",
-      "function_version": "2018-05-29",
-      "request_template": "Mutation.updateRequests.init.1.req.vtl",
-      "response_template": "inline/MutationupdateRequestsinit1Function.res.vtl"
-    },
     "MutationupdateSessionsauth0Function": {
       "data_source": "sessionsTable",
       "function_version": "2018-05-29",
       "request_template": "Mutation.updateSessions.auth.1.req.vtl",
       "response_template": "Mutation.updateSessions.auth.1.res.vtl"
+    },
+    "MutationupdateSessionsinit0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateSessions.init.1.req.vtl",
+      "response_template": "inline/MutationupdateSessionsinit0Function.res.vtl"
     },
     "MutationupdateSettingsauth0Function": {
       "data_source": "SettingsTable",
@@ -550,11 +550,11 @@
       "request_template": "Mutation.updateSettings.auth.1.req.vtl",
       "response_template": "Mutation.updateSettings.auth.1.res.vtl"
     },
-    "MutationupdateSettingsinit1Function": {
+    "MutationupdateSettingsinit0Function": {
       "data_source": "NONE_DS",
       "function_version": "2018-05-29",
       "request_template": "Mutation.updateSettings.init.1.req.vtl",
-      "response_template": "inline/MutationupdateSettingsinit1Function.res.vtl"
+      "response_template": "inline/MutationupdateSettingsinit0Function.res.vtl"
     },
     "QueryGetAccountsAuthFN": {
       "data_source": "NONE_DS",
@@ -808,8 +808,7 @@
       "type": "Mutation",
       "field": "createApprovers",
       "functions": [
-        "MutationcreateRequestsinit0Function",
-        "MutationcreateApproversinit1Function",
+        "MutationcreateApproversinit0Function",
         "MutationcreateApproversauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationCreateApproversDataResolverFn"
@@ -821,8 +820,7 @@
       "type": "Mutation",
       "field": "createEligibility",
       "functions": [
-        "MutationcreateRequestsinit0Function",
-        "MutationcreateEligibilityinit1Function",
+        "MutationcreateEligibilityinit0Function",
         "MutationcreateEligibilityauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationCreateEligibilityDataResolverFn"
@@ -835,7 +833,6 @@
       "field": "createRequests",
       "functions": [
         "MutationcreateRequestsinit0Function",
-        "MutationcreateRequestsinit1Function",
         "MutationcreateRequestsauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationCreateRequestsDataResolverFn"
@@ -847,7 +844,7 @@
       "type": "Mutation",
       "field": "createSessions",
       "functions": [
-        "MutationcreateRequestsinit0Function",
+        "MutationcreateSessionsinit0Function",
         "MutationcreateSessionsauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationCreateSessionsDataResolverFn"
@@ -859,8 +856,7 @@
       "type": "Mutation",
       "field": "createSettings",
       "functions": [
-        "MutationcreateRequestsinit0Function",
-        "MutationcreateSettingsinit1Function",
+        "MutationcreateSettingsinit0Function",
         "MutationcreateSettingsauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationCreateSettingsDataResolverFn"
@@ -967,8 +963,7 @@
       "type": "Mutation",
       "field": "updateApprovers",
       "functions": [
-        "MutationupdateRequestsinit0Function",
-        "MutationupdateApproversinit1Function",
+        "MutationupdateApproversinit0Function",
         "MutationupdateApproversauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationUpdateApproversDataResolverFn"
@@ -980,8 +975,7 @@
       "type": "Mutation",
       "field": "updateEligibility",
       "functions": [
-        "MutationupdateRequestsinit0Function",
-        "MutationupdateEligibilityinit1Function",
+        "MutationupdateEligibilityinit0Function",
         "MutationupdateEligibilityauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationUpdateEligibilityDataResolverFn"
@@ -994,7 +988,6 @@
       "field": "updateRequests",
       "functions": [
         "MutationupdateRequestsinit0Function",
-        "MutationupdateRequestsinit1Function",
         "MutationupdateRequestsauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationUpdateRequestsDataResolverFn"
@@ -1006,7 +999,7 @@
       "type": "Mutation",
       "field": "updateSessions",
       "functions": [
-        "MutationupdateRequestsinit0Function",
+        "MutationupdateSessionsinit0Function",
         "MutationupdateSessionsauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationUpdateSessionsDataResolverFn"
@@ -1018,8 +1011,7 @@
       "type": "Mutation",
       "field": "updateSettings",
       "functions": [
-        "MutationupdateRequestsinit0Function",
-        "MutationupdateSettingsinit1Function",
+        "MutationupdateSettingsinit0Function",
         "MutationupdateSettingsauth0Function",
         "QuerygetRequestspostAuth0Function",
         "MutationUpdateSettingsDataResolverFn"

@@ -4,7 +4,7 @@
 
 locals {
   saml_enabled          = var.saml_metadata_url != null
-  cognito_domain_prefix = coalesce(var.cognito_domain_prefix, "${var.name}-${local.account_id}")
+  cognito_domain_prefix = coalesce(var.cognito_domain_prefix, "${var.name}-${substr(sha256(local.account_id), 0, 10)}")
   cognito_domain        = "${aws_cognito_user_pool_domain.this.domain}.auth.${local.region}.amazoncognito.com"
   oauth_scopes          = ["phone", "email", "openid", "profile", "aws.cognito.signin.user.admin"]
 }
@@ -103,6 +103,11 @@ resource "aws_cognito_user_pool_client" "web" {
 
   generate_secret               = false
   prevent_user_existence_errors = "ENABLED"
+  enable_token_revocation       = true
+
+  # People sign in through the hosted UI and the SAML provider only. The
+  # password and custom flows Cognito enables by default stay off.
+  explicit_auth_flows = ["ALLOW_REFRESH_TOKEN_AUTH"]
 
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_flows                  = ["code"]
@@ -115,10 +120,12 @@ resource "aws_cognito_user_pool_client" "web" {
   write_attributes = ["email"]
 
   access_token_validity  = 60
+  id_token_validity      = 60
   refresh_token_validity = 1
 
   token_validity_units {
     access_token  = "minutes"
+    id_token      = "minutes"
     refresh_token = "days"
   }
 }

@@ -3,19 +3,26 @@
 
     tools/build-lambdas.py            build every function
     tools/build-lambdas.py --lock     re-resolve dependency versions first
+    tools/build-lambdas.py --check    rebuild elsewhere and compare with lambda/dist
 
 Sources come from lambda/src/<function>/ (vendored from upstream, unmodified).
 Third-party dependencies are pinned in tools/lambda-deps/:
 
-    python-requirements.txt        exact versions for every Python package used
+    python-lock.json               every Python package used, with its version and
+                                   the SHA-256 of the exact wheel
     <function>/package-lock.json   npm lock for each Node.js function with deps
 
 Zips are byte-for-byte reproducible (sorted entries, fixed timestamps), so a
 rebuild without source or lock changes leaves git clean.
 
+--check is what CI runs. It compares the files inside each committed zip with a
+fresh build, by name and SHA-256, so a zip that does not come from the sources
+and the locks is caught even where a different zlib would compress differently.
+
 Needs: python3 with pip, node with npm. Targets Lambda arm64, Python 3.13.
 """
 import argparse
+import hashlib
 import json
 import pathlib
 import shutil
@@ -28,7 +35,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "lambda" / "src"
 DIST = ROOT / "lambda" / "dist"
 DEPS = ROOT / "tools" / "lambda-deps"
-REQUIREMENTS = DEPS / "python-requirements.txt"
+PYTHON_LOCK = DEPS / "python-lock.json"
 
 PYTHON_VERSION = "3.13"
 PLATFORM = "manylinux2014_aarch64"
@@ -39,9 +46,9 @@ PYTHON_THIRD_PARTY = {
     "requests_aws_sign": "requests-aws-sign",
     "slack_sdk": "slack_sdk",
 }
-# Installed as dependencies of the above, but already part of the Lambda Python
-# runtime (boto3 and what it needs). Left out of the zips.
-PYTHON_RUNTIME_PROVIDED = ("boto3", "botocore", "s3transfer", "jmespath", "dateutil", "python_dateutil", "six", "tzdata")
+# Dependencies of the above that the Lambda Python runtime already has (boto3
+# and what it needs). Left out of the lock and of the zips.
+PYTHON_RUNTIME_PROVIDED = ("boto3", "botocore", "s3transfer", "jmespath", "python-dateutil", "six", "tzdata")
 # node_modules content the functions never load at run time.
 NODE_PRUNE_SUFFIXES = (".md", ".markdown", ".map", ".ts", ".tsbuildinfo", ".flow")
 
@@ -59,29 +66,50 @@ def python_imports(index):
     return sorted(PYTHON_THIRD_PARTY[name] for name in found if name in PYTHON_THIRD_PARTY)
 
 
-def pip_install(target, requirements, constrained):
-    cmd = [
-        sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-        "--target", str(target), "--platform", PLATFORM, "--implementation", "cp",
-        "--python-version", PYTHON_VERSION, "--only-binary=:all:", "--no-compile",
-    ]
-    if constrained:
-        cmd += ["--constraint", str(REQUIREMENTS)]
-    run(cmd + list(requirements))
+PIP_TARGET = [
+    "--platform", PLATFORM, "--implementation", "cp", "--python-version", PYTHON_VERSION, "--only-binary=:all:",
+]
+
+
+def canonical(name):
+    return name.lower().replace("_", "-").replace(".", "-")
+
+
+def pip_install(target, top_level):
+    """Installs the locked wheels of the given packages, refusing any whose hash differs."""
+    lock = json.loads(PYTHON_LOCK.read_text())
+    lines = sorted({line for dist in top_level for line in lock[dist]})
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as req:
+        req.write("\n".join(lines) + "\n")
+    try:
+        run([
+            sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+            "--target", str(target), "--no-compile", "--no-deps", "--require-hashes", "-r", req.name, *PIP_TARGET,
+        ])
+    finally:
+        pathlib.Path(req.name).unlink()
 
 
 def lock_python():
-    wanted = sorted(set(PYTHON_THIRD_PARTY.values()))
-    with tempfile.TemporaryDirectory() as tmp:
-        pip_install(tmp, wanted, constrained=False)
-        pins = []
-        for meta in sorted(pathlib.Path(tmp).glob("*.dist-info/METADATA")):
-            fields = dict(
-                line.split(": ", 1) for line in meta.read_text().splitlines() if line.startswith(("Name: ", "Version: "))
-            )
-            pins.append(f"{fields['Name']}=={fields['Version']}")
-    header = "# Pinned by tools/build-lambdas.py --lock. Do not edit by hand.\n"
-    REQUIREMENTS.write_text(header + "\n".join(sorted(pins, key=str.lower)) + "\n")
+    """Resolves each package with its dependencies and records version and wheel hash."""
+    provided = {canonical(p) for p in PYTHON_RUNTIME_PROVIDED}
+    lock = {}
+    for dist in sorted(set(PYTHON_THIRD_PARTY.values())):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = pathlib.Path(tmp) / "report.json"
+            run([
+                sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--dry-run",
+                "--ignore-installed", "--target", tmp, "--report", str(report), dist, *PIP_TARGET,
+            ])
+            pins = []
+            for item in json.loads(report.read_text())["install"]:
+                name = item["metadata"]["name"]
+                if canonical(name) in provided:
+                    continue
+                digest = item["download_info"]["archive_info"]["hashes"]["sha256"]
+                pins.append(f"{name}=={item['metadata']['version']} --hash=sha256:{digest}")
+        lock[dist] = sorted(pins, key=str.lower)
+    PYTHON_LOCK.write_text(json.dumps(lock, indent=2) + "\n")
 
 
 def lock_node(name):
@@ -102,7 +130,7 @@ def write_zip(staging, target):
             zf.writestr(info, path.read_bytes())
 
 
-def build(name):
+def build(name, dist=DIST):
     src = SRC / name
     with tempfile.TemporaryDirectory() as tmp:
         staging = pathlib.Path(tmp)
@@ -111,11 +139,8 @@ def build(name):
         if (src / "index.py").exists():
             requirements = python_imports(src / "index.py")
             if requirements:
-                pip_install(staging, requirements, constrained=True)
+                pip_install(staging, requirements)
                 junk = list(staging.rglob("__pycache__")) + list(staging.glob("bin"))
-                for provided in PYTHON_RUNTIME_PROVIDED:
-                    junk += [staging / provided, *staging.glob(f"{provided}-*.dist-info")]
-                    junk += [staging / f"{provided}.py"]
                 for path in junk:
                     if path.is_dir():
                         shutil.rmtree(path)
@@ -133,12 +158,42 @@ def build(name):
             for f in (staging / "node_modules").rglob("*"):
                 if f.is_file() and f.name.endswith(NODE_PRUNE_SUFFIXES):
                     f.unlink()
-        write_zip(staging, DIST / f"{name}.zip")
+        write_zip(staging, dist / f"{name}.zip")
+
+
+def contents(zip_path):
+    with zipfile.ZipFile(zip_path) as zf:
+        return {info.filename: hashlib.sha256(zf.read(info)).hexdigest() for info in zf.infolist()}
+
+
+def check(names):
+    """Rebuilds every zip in a scratch folder and compares it, file by file, with lambda/dist."""
+    problems = []
+    committed = sorted(p.stem for p in DIST.glob("*.zip"))
+    if committed != names:
+        problems.append(f"lambda/dist holds {committed}, lambda/src holds {names}")
+    with tempfile.TemporaryDirectory() as tmp:
+        fresh = pathlib.Path(tmp)
+        for name in names:
+            if not (DIST / f"{name}.zip").exists():
+                continue
+            build(name, fresh)
+            want, have = contents(fresh / f"{name}.zip"), contents(DIST / f"{name}.zip")
+            for path in sorted(set(want) | set(have)):
+                if want.get(path) != have.get(path):
+                    state = "differs" if path in want and path in have else ("is missing" if path in want else "is extra")
+                    problems.append(f"{name}.zip: {path} {state}")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        sys.exit(f"{len(problems)} difference(s): lambda/dist does not match lambda/src and the locks")
+    print(f"{len(names)} zips match their sources and locks")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lock", action="store_true", help="re-resolve dependency versions before building")
+    parser.add_argument("--check", action="store_true", help="compare lambda/dist with a fresh build, change nothing")
     args = parser.parse_args()
 
     names = sorted(p.name for p in SRC.iterdir() if p.is_dir())
@@ -150,6 +205,10 @@ def main():
         lock_python()
         for name in node_with_deps:
             lock_node(name)
+
+    if args.check:
+        check(names)
+        return
 
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir(parents=True)

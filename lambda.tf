@@ -170,7 +170,7 @@ locals {
     teamgetIdCGroups = [{ actions = ["identitystore:ListGroups", "sso:ListInstances"], resources = ["*"] }]
     teamgetLogs = [
       { actions = local.iam_stream_read, resources = [aws_dynamodb_table.this["sessions"].stream_arn] },
-      { actions = ["cloudtrail:DescribeQuery", "cloudtrail:StartQuery", "cloudtrail:GetQueryResults"], resources = ["*"] },
+      { actions = ["cloudtrail:DescribeQuery", "cloudtrail:StartQuery", "cloudtrail:GetQueryResults"], resources = [local.event_data_store_arn] },
     ]
     teamgetMgmtAccountDetails = [local.iam_permission_sets_read]
     teamgetOU                 = [local.iam_organizations_read]
@@ -189,7 +189,7 @@ locals {
     teamgetUserPolicy     = [{ actions = local.iam_invoke, resources = [local.lambda_arns["teamgetEntitlement"]] }]
     teamgetUsers          = [{ actions = ["identitystore:ListUsers", "sso:ListInstances"], resources = ["*"] }]
     teaminvalidateOUCache = [{ actions = ["dynamodb:DeleteItem"], resources = [local.table_arns["OUAccountsCache"]] }]
-    teamqueryLogs         = [{ actions = ["cloudtrail:GetQueryResults"], resources = ["*"] }]
+    teamqueryLogs         = [{ actions = ["cloudtrail:GetQueryResults"], resources = [local.event_data_store_arn] }]
     teamvalidateRequest = [
       { actions = ["dynamodb:GetItem", "dynamodb:Query"], resources = [local.table_arns["Eligibility"]] },
       { actions = ["organizations:ListParents"], resources = ["*"] },
@@ -197,8 +197,10 @@ locals {
   }
 }
 
-# Events of asynchronous invocations that failed every retry. Three functions
-# start another one that way (OUs, permission sets, entitlements).
+# Events of asynchronous invocations that failed every retry (three functions
+# start another one that way: OUs, permission sets, entitlements), and stream
+# records the router or the log collector could not process. Anything arriving
+# here is a request or a session that was not handled: alarm on it.
 resource "aws_sqs_queue" "lambda_dead_letters" {
   name                      = "${var.name}-lambda-dead-letters"
   kms_master_key_id         = aws_kms_key.this.arn
@@ -366,6 +368,13 @@ resource "aws_lambda_event_source_mapping" "router_requests" {
   bisect_batch_on_function_error = true
   maximum_retry_attempts         = 3
 
+  # A record that fails every retry is kept, not dropped.
+  destination_config {
+    on_failure {
+      destination_arn = aws_sqs_queue.lambda_dead_letters.arn
+    }
+  }
+
   depends_on = [aws_iam_role_policy.lambda]
 }
 
@@ -376,6 +385,12 @@ resource "aws_lambda_event_source_mapping" "get_logs_sessions" {
   batch_size                     = 100
   bisect_batch_on_function_error = true
   maximum_retry_attempts         = 3
+
+  destination_config {
+    on_failure {
+      destination_arn = aws_sqs_queue.lambda_dead_letters.arn
+    }
+  }
 
   filter_criteria {
     filter {

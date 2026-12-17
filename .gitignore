@@ -48,3 +48,9 @@ terraform.rc
 
 # Output of "terraform output -json frontend"
 frontend.json
+
+# sync-upstream.sh checkout used by CI
+.upstream/
+
+# Terratest
+test/*.tfplan

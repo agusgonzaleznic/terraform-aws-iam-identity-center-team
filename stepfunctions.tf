@@ -18,9 +18,14 @@ locals {
   sfn_functions      = [local.lambda_arns["teamNotifications"], local.lambda_arns["teamStatus"]]
   sfn_events_rule    = ["arn:${local.partition}:events:${local.region}:${local.account_id}:rule/StepFunctionsGetEventsForStepFunctionsExecutionRule"]
 
+  # The roles Identity Center manages for permission sets. Upstream lets the
+  # grant and revoke state machines change any role; here they can only touch
+  # these.
+  sfn_sso_roles = ["arn:${local.partition}:iam::${local.account_id}:role/aws-reserved/sso.amazonaws.com/*"]
+
   # Statements per state machine, beyond log delivery and invoking the status
-  # and notification functions. The iam:* actions are upstream's: Identity
-  # Center needs them when an assignment is made from the management account.
+  # and notification functions. Identity Center needs the iam:* actions when an
+  # assignment is made into the account the state machine runs in.
   sfn_statements = {
     approval = [
       { actions = ["ses:SendEmail"], resources = ["*"] },
@@ -39,14 +44,16 @@ locals {
       { actions = ["sso:CreateAccountAssignment"], resources = ["*"] },
       { actions = ["dynamodb:UpdateItem"], resources = local.sfn_requests_table },
       { actions = ["states:StartExecution"], resources = [local.sfn_arns["revoke"]] },
-      { actions = ["iam:Get*", "iam:List*", "iam:CreateRole", "iam:DeleteRole", "iam:DetachRolePolicy", "iam:AttachRolePolicy", "iam:PutRolePolicy"], resources = ["*"] },
+      { actions = ["iam:Get*", "iam:List*"], resources = ["*"] },
+      { actions = ["iam:CreateRole", "iam:DeleteRole", "iam:DetachRolePolicy", "iam:AttachRolePolicy", "iam:PutRolePolicy"], resources = local.sfn_sso_roles },
     ]
     revoke = [
       { actions = ["ses:SendEmail"], resources = ["*"] },
       { actions = ["sns:Publish"], resources = [aws_sns_topic.notifications.arn] },
       { actions = ["sso:DeleteAccountAssignment"], resources = ["*"] },
       { actions = ["dynamodb:UpdateItem", "dynamodb:GetItem"], resources = local.sfn_requests_table },
-      { actions = ["iam:Get*", "iam:List*", "iam:CreateRole", "iam:DeleteRole", "iam:DetachRolePolicy"], resources = ["*"] },
+      { actions = ["iam:Get*", "iam:List*"], resources = ["*"] },
+      { actions = ["iam:CreateRole", "iam:DeleteRole", "iam:DetachRolePolicy"], resources = local.sfn_sso_roles },
     ]
     reject = [
       { actions = ["ses:SendEmail"], resources = ["*"] },
@@ -65,7 +72,11 @@ resource "aws_cloudwatch_log_group" "sfn" {
   tags              = local.tags
 }
 
+# Each role can only be assumed for its own state machine, so a state machine
+# somebody else creates in the account cannot borrow the right to assign access.
 data "aws_iam_policy_document" "sfn_assume" {
+  for_each = local.state_machines
+
   statement {
     actions = ["sts:AssumeRole"]
 
@@ -79,6 +90,12 @@ data "aws_iam_policy_document" "sfn_assume" {
       variable = "aws:SourceAccount"
       values   = [local.account_id]
     }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [local.sfn_arns[each.key]]
+    }
   }
 }
 
@@ -86,7 +103,7 @@ resource "aws_iam_role" "sfn" {
   for_each = local.sfn_names
 
   name               = "${each.value}-sfn"
-  assume_role_policy = data.aws_iam_policy_document.sfn_assume.json
+  assume_role_policy = data.aws_iam_policy_document.sfn_assume[each.key].json
   tags               = local.tags
 }
 

@@ -271,9 +271,9 @@ type Subscription {
 type Query {
   getRequests(id: ID!): requests @aws_iam @aws_cognito_user_pools
   listRequests(filter: ModelRequestsFilterInput, limit: Int, nextToken: String): ModelRequestsConnection @aws_iam @aws_cognito_user_pools
-  requestByEmailAndStatus(email: String!, status: ModelStringKeyConditionInput, sortDirection: ModelSortDirection, filter: ModelRequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
-  requestByStatus(status: String!, sortDirection: ModelSortDirection, filter: ModelRequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
-  requestByApproverAndStatus(approverId: String!, status: ModelStringKeyConditionInput, sortDirection: ModelSortDirection, filter: ModelRequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
+  requestByEmailAndStatus(email: String!, status: ModelStringKeyConditionInput, sortDirection: ModelSortDirection, filter: ModelrequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
+  requestByStatus(status: String!, sortDirection: ModelSortDirection, filter: ModelrequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
+  requestByApproverAndStatus(approverId: String!, status: ModelStringKeyConditionInput, sortDirection: ModelSortDirection, filter: ModelrequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
   getSessions(id: ID!): sessions @aws_iam @aws_cognito_user_pools
   listSessions(filter: ModelSessionsFilterInput, limit: Int, nextToken: String): ModelSessionsConnection @aws_iam @aws_cognito_user_pools
   getApprovers(id: ID!): Approvers @aws_iam @aws_cognito_user_pools
@@ -295,11 +295,6 @@ type Query {
   updateRequestData: requests @aws_iam @aws_cognito_user_pools
   validateRequest(accountId: String!, roleId: String!, userId: String!, groupIds: [String]!): RequestValidationResult @aws_iam @aws_cognito_user_pools
   getOUAccounts(ouIds: [String]!): OUAccountsBatch @aws_iam @aws_cognito_user_pools
-}
-
-input AmplifyAIConversationTurnErrorInput {
-  errorType: String!
-  message: String!
 }
 
 input ModelStringInput {
@@ -912,6 +907,34 @@ input ModelSubscriptionEligibilityFilterInput {
   updatedAt: ModelSubscriptionStringInput
   and: [ModelSubscriptionEligibilityFilterInput]
   or: [ModelSubscriptionEligibilityFilterInput]
+}
+
+input ModelrequestsFilterInput {
+  id: ModelIDInput
+  email: ModelStringInput
+  accountId: ModelStringInput
+  accountName: ModelStringInput
+  role: ModelStringInput
+  roleId: ModelStringInput
+  startTime: ModelStringInput
+  duration: ModelStringInput
+  justification: ModelStringInput
+  status: ModelStringInput
+  comment: ModelStringInput
+  username: ModelStringInput
+  approver: ModelStringInput
+  approverId: ModelStringInput
+  approvers: ModelStringInput
+  approver_ids: ModelStringInput
+  revoker: ModelStringInput
+  revokerId: ModelStringInput
+  endTime: ModelStringInput
+  ticketNo: ModelStringInput
+  revokeComment: ModelStringInput
+  session_duration: ModelStringInput
+  and: [ModelrequestsFilterInput]
+  or: [ModelrequestsFilterInput]
+  not: ModelrequestsFilterInput
 }
 
 type ModelrequestsConnection @aws_iam @aws_cognito_user_pools {

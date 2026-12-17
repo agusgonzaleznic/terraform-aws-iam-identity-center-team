@@ -51,6 +51,9 @@ resource "aws_appsync_graphql_api" "this" {
   schema              = file("${path.module}/appsync/schema.graphql")
   xray_enabled        = true
 
+  # The app sends fixed queries. Nobody needs to ask the API for its schema.
+  introspection_config = "DISABLED"
+
   user_pool_config {
     aws_region     = local.region
     default_action = "ALLOW"
@@ -79,7 +82,10 @@ resource "aws_cloudwatch_log_group" "appsync" {
   tags              = local.tags
 }
 
-data "aws_iam_policy_document" "appsync_assume" {
+# The API needs the logging role before it exists, so that role can only be
+# tied to this account's APIs. The data source role is tied to this one API:
+# another API in the account cannot be given it.
+data "aws_iam_policy_document" "appsync_logs_assume" {
   statement {
     actions = ["sts:AssumeRole"]
 
@@ -87,19 +93,44 @@ data "aws_iam_policy_document" "appsync_assume" {
       type        = "Service"
       identifiers = ["appsync.amazonaws.com"]
     }
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:SourceArn"
+      values   = ["arn:${local.partition}:appsync:${local.region}:${local.account_id}:apis/*"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "appsync_data_sources_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["appsync.amazonaws.com"]
+    }
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values   = [aws_appsync_graphql_api.this.arn]
+    }
   }
 }
 
 resource "aws_iam_role" "appsync_logs" {
   name               = "${var.name}-appsync-logs"
-  assume_role_policy = data.aws_iam_policy_document.appsync_assume.json
+  assume_role_policy = data.aws_iam_policy_document.appsync_logs_assume.json
   tags               = local.tags
 }
 
+# No logs:CreateLogGroup: the group is the encrypted one declared above, and
+# AppSync must not be able to create a plain one first.
 data "aws_iam_policy_document" "appsync_logs" {
   statement {
-    actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:/aws/appsync/apis/*"]
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.appsync.arn}:*"]
   }
 }
 
@@ -111,7 +142,7 @@ resource "aws_iam_role_policy" "appsync_logs" {
 
 resource "aws_iam_role" "appsync_data_sources" {
   name               = "${var.name}-appsync-data-sources"
-  assume_role_policy = data.aws_iam_policy_document.appsync_assume.json
+  assume_role_policy = data.aws_iam_policy_document.appsync_data_sources_assume.json
   tags               = local.tags
 }
 

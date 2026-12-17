@@ -37,13 +37,13 @@ variable "custom_domain" {
 }
 
 variable "cognito_domain_prefix" {
-  description = "Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses the value of name, a hyphen and the account ID."
+  description = "Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses the value of name, a hyphen and ten characters derived from the account ID."
   type        = string
   default     = null
 }
 
 variable "enable_machine_auth" {
-  description = "Create the Cognito resource server and client_credentials app client that upstream's api-machine-auth.sh creates, for managing TEAM policies from automation."
+  description = "Create the Cognito resource server and client_credentials app client that upstream's api-machine-auth.sh creates, for managing TEAM policies from automation. Its secret makes the holder a TEAM administrator, and anyone who may call cognito-idp:DescribeUserPoolClient on the pool, or read the Terraform state, can read the secret."
   type        = bool
   default     = false
 }
@@ -75,6 +75,12 @@ variable "cloudtrail_retention_days" {
   description = "Retention of the event data store this module creates. Upstream uses 7."
   type        = number
   default     = 7
+}
+
+variable "cloudtrail_termination_protection" {
+  description = "Protect the event data store this module creates from deletion. It holds the record of what people did with elevated access. Upstream leaves it off."
+  type        = bool
+  default     = true
 }
 
 variable "ou_cache_ttl" {
