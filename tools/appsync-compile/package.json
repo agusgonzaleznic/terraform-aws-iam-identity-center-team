@@ -1,0 +1,15 @@
+{
+  "name": "team-appsync-compile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Compiles the upstream TEAM Amplify GraphQL schema offline into plain AppSync artifacts for the Terraform module",
+  "scripts": {
+    "compile": "node compile.js"
+  },
+  "dependencies": {
+    "@aws-amplify/graphql-transformer": "2.5.3",
+    "aws-cdk-lib": "^2.150.0",
+    "constructs": "^10.3.0",
+    "graphql-ttl-transformer": "2.0.2"
+  }
+}

@@ -1,0 +1,1521 @@
+{
+  "tables": {
+    "Approvers": {
+      "hash_key": "id",
+      "range_key": null,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "S"
+        }
+      ],
+      "global_secondary_indexes": [],
+      "ttl_attribute": null,
+      "stream_view_type": "NEW_AND_OLD_IMAGES"
+    },
+    "Eligibility": {
+      "hash_key": "id",
+      "range_key": null,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "S"
+        }
+      ],
+      "global_secondary_indexes": [],
+      "ttl_attribute": null,
+      "stream_view_type": "NEW_AND_OLD_IMAGES"
+    },
+    "OUAccountsCache": {
+      "hash_key": "ou_id",
+      "range_key": null,
+      "attributes": [
+        {
+          "name": "ou_id",
+          "type": "S"
+        }
+      ],
+      "global_secondary_indexes": [],
+      "ttl_attribute": "ttl",
+      "stream_view_type": "NEW_AND_OLD_IMAGES"
+    },
+    "Settings": {
+      "hash_key": "id",
+      "range_key": null,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "S"
+        }
+      ],
+      "global_secondary_indexes": [],
+      "ttl_attribute": null,
+      "stream_view_type": "NEW_AND_OLD_IMAGES"
+    },
+    "requests": {
+      "hash_key": "id",
+      "range_key": null,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "S"
+        },
+        {
+          "name": "email",
+          "type": "S"
+        },
+        {
+          "name": "status",
+          "type": "S"
+        },
+        {
+          "name": "approverId",
+          "type": "S"
+        }
+      ],
+      "global_secondary_indexes": [
+        {
+          "name": "byEmailAndStatus",
+          "hash_key": "email",
+          "range_key": "status",
+          "projection_type": "ALL"
+        },
+        {
+          "name": "byStatus",
+          "hash_key": "status",
+          "range_key": null,
+          "projection_type": "ALL"
+        },
+        {
+          "name": "byApproverAndStatus",
+          "hash_key": "approverId",
+          "range_key": "status",
+          "projection_type": "ALL"
+        }
+      ],
+      "ttl_attribute": null,
+      "stream_view_type": "NEW_AND_OLD_IMAGES"
+    },
+    "sessions": {
+      "hash_key": "id",
+      "range_key": null,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "S"
+        }
+      ],
+      "global_secondary_indexes": [],
+      "ttl_attribute": "expireAt",
+      "stream_view_type": "NEW_AND_OLD_IMAGES"
+    }
+  },
+  "data_sources": {
+    "ApproversTable": {
+      "type": "AMAZON_DYNAMODB",
+      "table": "Approvers"
+    },
+    "EligibilityTable": {
+      "type": "AMAZON_DYNAMODB",
+      "table": "Eligibility"
+    },
+    "NONE_DS": {
+      "type": "NONE"
+    },
+    "OUAccountsCacheTable": {
+      "type": "AMAZON_DYNAMODB",
+      "table": "OUAccountsCache"
+    },
+    "SettingsTable": {
+      "type": "AMAZON_DYNAMODB",
+      "table": "Settings"
+    },
+    "TeamListGroupsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamListGroups"
+    },
+    "TeamgetAccountsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetAccounts"
+    },
+    "TeamgetIdCGroupsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetIdCGroups"
+    },
+    "TeamgetMgmtAccountDetailsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetMgmtAccountDetails"
+    },
+    "TeamgetOUAccountsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetOUAccounts"
+    },
+    "TeamgetOULambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetOU"
+    },
+    "TeamgetOUsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetOUs"
+    },
+    "TeamgetPermissionsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetPermissions"
+    },
+    "TeamgetUserPolicyLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetUserPolicy"
+    },
+    "TeamgetUsersLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamgetUsers"
+    },
+    "TeaminvalidateOUCacheLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teaminvalidateOUCache"
+    },
+    "TeamqueryLogsLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamqueryLogs"
+    },
+    "TeamupdateRequestLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamupdateRequest"
+    },
+    "TeamvalidateRequestLambdaDataSource": {
+      "type": "AWS_LAMBDA",
+      "function": "teamvalidateRequest"
+    },
+    "requestsTable": {
+      "type": "AMAZON_DYNAMODB",
+      "table": "requests"
+    },
+    "sessionsTable": {
+      "type": "AMAZON_DYNAMODB",
+      "table": "sessions"
+    }
+  },
+  "functions": {
+    "InvokeTeamListGroupsLambdaDataSource": {
+      "data_source": "TeamListGroupsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamListGroupsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamListGroupsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetAccountsLambdaDataSource": {
+      "data_source": "TeamgetAccountsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetAccountsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetAccountsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetIdCGroupsLambdaDataSource": {
+      "data_source": "TeamgetIdCGroupsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetIdCGroupsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetIdCGroupsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetMgmtAccountDetailsLambdaDataSource": {
+      "data_source": "TeamgetMgmtAccountDetailsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetMgmtAccountDetailsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetMgmtAccountDetailsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetOUAccountsLambdaDataSource": {
+      "data_source": "TeamgetOUAccountsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetOUAccountsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetOUAccountsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetOULambdaDataSource": {
+      "data_source": "TeamgetOULambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetOULambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetOULambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetOUsLambdaDataSource": {
+      "data_source": "TeamgetOUsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetOUsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetOUsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetPermissionsLambdaDataSource": {
+      "data_source": "TeamgetPermissionsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetPermissionsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetPermissionsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetUserPolicyLambdaDataSource": {
+      "data_source": "TeamgetUserPolicyLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetUserPolicyLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetUserPolicyLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamgetUsersLambdaDataSource": {
+      "data_source": "TeamgetUsersLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamgetUsersLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamgetUsersLambdaDataSource.res.vtl"
+    },
+    "InvokeTeaminvalidateOUCacheLambdaDataSource": {
+      "data_source": "TeaminvalidateOUCacheLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeaminvalidateOUCacheLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeaminvalidateOUCacheLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamqueryLogsLambdaDataSource": {
+      "data_source": "TeamqueryLogsLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamqueryLogsLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamqueryLogsLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamupdateRequestLambdaDataSource": {
+      "data_source": "TeamupdateRequestLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamupdateRequestLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamupdateRequestLambdaDataSource.res.vtl"
+    },
+    "InvokeTeamvalidateRequestLambdaDataSource": {
+      "data_source": "TeamvalidateRequestLambdaDataSource",
+      "function_version": "2018-05-29",
+      "request_template": "InvokeTeamvalidateRequestLambdaDataSource.req.vtl",
+      "response_template": "InvokeTeamvalidateRequestLambdaDataSource.res.vtl"
+    },
+    "MutationCreateApproversDataResolverFn": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createApprovers.req.vtl",
+      "response_template": "Mutation.createApprovers.res.vtl"
+    },
+    "MutationCreateEligibilityDataResolverFn": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createEligibility.req.vtl",
+      "response_template": "Mutation.createEligibility.res.vtl"
+    },
+    "MutationCreateRequestsDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createRequests.req.vtl",
+      "response_template": "Mutation.createRequests.res.vtl"
+    },
+    "MutationCreateSessionsDataResolverFn": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createSessions.req.vtl",
+      "response_template": "Mutation.createSessions.res.vtl"
+    },
+    "MutationCreateSettingsDataResolverFn": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createSettings.req.vtl",
+      "response_template": "Mutation.createSettings.res.vtl"
+    },
+    "MutationDeleteApproversDataResolverFn": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteApprovers.req.vtl",
+      "response_template": "Mutation.deleteApprovers.res.vtl"
+    },
+    "MutationDeleteEligibilityDataResolverFn": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteEligibility.req.vtl",
+      "response_template": "Mutation.deleteEligibility.res.vtl"
+    },
+    "MutationDeleteRequestsDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteRequests.req.vtl",
+      "response_template": "Mutation.deleteRequests.res.vtl"
+    },
+    "MutationDeleteSessionsDataResolverFn": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteSessions.req.vtl",
+      "response_template": "Mutation.deleteSessions.res.vtl"
+    },
+    "MutationDeleteSettingsDataResolverFn": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteSettings.req.vtl",
+      "response_template": "Mutation.deleteSettings.res.vtl"
+    },
+    "MutationInvalidateOUCacheAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.invalidateOUCache.auth.req.vtl",
+      "response_template": "inline/MutationInvalidateOUCacheAuthFN.res.vtl"
+    },
+    "MutationPublishOUsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.publishOUs.req.vtl",
+      "response_template": "Mutation.publishOUs.res.vtl"
+    },
+    "MutationPublishPermissionsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.publishPermissions.req.vtl",
+      "response_template": "Mutation.publishPermissions.res.vtl"
+    },
+    "MutationPublishPolicyDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.publishPolicy.req.vtl",
+      "response_template": "Mutation.publishPolicy.res.vtl"
+    },
+    "MutationUpdateApproversDataResolverFn": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateApprovers.req.vtl",
+      "response_template": "Mutation.updateApprovers.res.vtl"
+    },
+    "MutationUpdateEligibilityDataResolverFn": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateEligibility.req.vtl",
+      "response_template": "Mutation.updateEligibility.res.vtl"
+    },
+    "MutationUpdateRequestsDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateRequests.req.vtl",
+      "response_template": "Mutation.updateRequests.res.vtl"
+    },
+    "MutationUpdateSessionsDataResolverFn": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateSessions.req.vtl",
+      "response_template": "Mutation.updateSessions.res.vtl"
+    },
+    "MutationUpdateSettingsDataResolverFn": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateSettings.req.vtl",
+      "response_template": "Mutation.updateSettings.res.vtl"
+    },
+    "MutationValidateRequestAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.validateRequest.auth.req.vtl",
+      "response_template": "inline/MutationValidateRequestAuthFN.res.vtl"
+    },
+    "MutationcreateApproversauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createApprovers.auth.1.req.vtl",
+      "response_template": "inline/MutationcreateApproversauth0Function.res.vtl"
+    },
+    "MutationcreateApproversinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createApprovers.init.1.req.vtl",
+      "response_template": "inline/MutationcreateApproversinit1Function.res.vtl"
+    },
+    "MutationcreateEligibilityauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createEligibility.auth.1.req.vtl",
+      "response_template": "inline/MutationcreateEligibilityauth0Function.res.vtl"
+    },
+    "MutationcreateEligibilityinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createEligibility.init.1.req.vtl",
+      "response_template": "inline/MutationcreateEligibilityinit1Function.res.vtl"
+    },
+    "MutationcreateRequestsauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createRequests.auth.1.req.vtl",
+      "response_template": "inline/MutationcreateRequestsauth0Function.res.vtl"
+    },
+    "MutationcreateRequestsinit0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createRequests.init.1.req.vtl",
+      "response_template": "inline/MutationcreateRequestsinit0Function.res.vtl"
+    },
+    "MutationcreateRequestsinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createRequests.init.1.req.vtl",
+      "response_template": "inline/MutationcreateRequestsinit1Function.res.vtl"
+    },
+    "MutationcreateSessionsauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createSessions.auth.1.req.vtl",
+      "response_template": "inline/MutationcreateSessionsauth0Function.res.vtl"
+    },
+    "MutationcreateSettingsauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createSettings.auth.1.req.vtl",
+      "response_template": "inline/MutationcreateSettingsauth0Function.res.vtl"
+    },
+    "MutationcreateSettingsinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.createSettings.init.1.req.vtl",
+      "response_template": "inline/MutationcreateSettingsinit1Function.res.vtl"
+    },
+    "MutationdeleteApproversauth0Function": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteApprovers.auth.1.req.vtl",
+      "response_template": "Mutation.deleteApprovers.auth.1.res.vtl"
+    },
+    "MutationdeleteEligibilityauth0Function": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteEligibility.auth.1.req.vtl",
+      "response_template": "Mutation.deleteEligibility.auth.1.res.vtl"
+    },
+    "MutationdeleteRequestsauth0Function": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteRequests.auth.1.req.vtl",
+      "response_template": "Mutation.deleteRequests.auth.1.res.vtl"
+    },
+    "MutationdeleteSessionsauth0Function": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteSessions.auth.1.req.vtl",
+      "response_template": "Mutation.deleteSessions.auth.1.res.vtl"
+    },
+    "MutationdeleteSettingsauth0Function": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.deleteSettings.auth.1.req.vtl",
+      "response_template": "Mutation.deleteSettings.auth.1.res.vtl"
+    },
+    "MutationpublishPolicyfinish0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "inline/MutationpublishPolicyfinish0Function.req.vtl",
+      "response_template": "Mutation.publishPolicy.finish.res.vtl"
+    },
+    "MutationupdateApproversauth0Function": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateApprovers.auth.1.req.vtl",
+      "response_template": "Mutation.updateApprovers.auth.1.res.vtl"
+    },
+    "MutationupdateApproversinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateApprovers.init.1.req.vtl",
+      "response_template": "inline/MutationupdateApproversinit1Function.res.vtl"
+    },
+    "MutationupdateEligibilityauth0Function": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateEligibility.auth.1.req.vtl",
+      "response_template": "Mutation.updateEligibility.auth.1.res.vtl"
+    },
+    "MutationupdateEligibilityinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateEligibility.init.1.req.vtl",
+      "response_template": "inline/MutationupdateEligibilityinit1Function.res.vtl"
+    },
+    "MutationupdateRequestsauth0Function": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateRequests.auth.1.req.vtl",
+      "response_template": "Mutation.updateRequests.auth.1.res.vtl"
+    },
+    "MutationupdateRequestsinit0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateRequests.init.1.req.vtl",
+      "response_template": "inline/MutationupdateRequestsinit0Function.res.vtl"
+    },
+    "MutationupdateRequestsinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateRequests.init.1.req.vtl",
+      "response_template": "inline/MutationupdateRequestsinit1Function.res.vtl"
+    },
+    "MutationupdateSessionsauth0Function": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateSessions.auth.1.req.vtl",
+      "response_template": "Mutation.updateSessions.auth.1.res.vtl"
+    },
+    "MutationupdateSettingsauth0Function": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateSettings.auth.1.req.vtl",
+      "response_template": "Mutation.updateSettings.auth.1.res.vtl"
+    },
+    "MutationupdateSettingsinit1Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Mutation.updateSettings.init.1.req.vtl",
+      "response_template": "inline/MutationupdateSettingsinit1Function.res.vtl"
+    },
+    "QueryGetAccountsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getAccounts.auth.req.vtl",
+      "response_template": "inline/QueryGetAccountsAuthFN.res.vtl"
+    },
+    "QueryGetApproversDataResolverFn": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getApprovers.req.vtl",
+      "response_template": "Query.getApprovers.res.vtl"
+    },
+    "QueryGetEligibilityDataResolverFn": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getEligibility.req.vtl",
+      "response_template": "Query.getEligibility.res.vtl"
+    },
+    "QueryGetIdCGroupsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getIdCGroups.auth.req.vtl",
+      "response_template": "inline/QueryGetIdCGroupsAuthFN.res.vtl"
+    },
+    "QueryGetLogsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getLogs.auth.req.vtl",
+      "response_template": "inline/QueryGetLogsAuthFN.res.vtl"
+    },
+    "QueryGetMgmtPermissionsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getMgmtPermissions.auth.req.vtl",
+      "response_template": "inline/QueryGetMgmtPermissionsAuthFN.res.vtl"
+    },
+    "QueryGetOUAccountsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getOUAccounts.auth.req.vtl",
+      "response_template": "inline/QueryGetOUAccountsAuthFN.res.vtl"
+    },
+    "QueryGetOUAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getOU.auth.req.vtl",
+      "response_template": "inline/QueryGetOUAuthFN.res.vtl"
+    },
+    "QueryGetOUsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getOUs.auth.req.vtl",
+      "response_template": "inline/QueryGetOUsAuthFN.res.vtl"
+    },
+    "QueryGetPermissionsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getPermissions.auth.req.vtl",
+      "response_template": "inline/QueryGetPermissionsAuthFN.res.vtl"
+    },
+    "QueryGetRequestsDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getRequests.req.vtl",
+      "response_template": "Query.getRequests.res.vtl"
+    },
+    "QueryGetSessionsDataResolverFn": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getSessions.req.vtl",
+      "response_template": "Query.getSessions.res.vtl"
+    },
+    "QueryGetSettingsDataResolverFn": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getSettings.req.vtl",
+      "response_template": "Query.getSettings.res.vtl"
+    },
+    "QueryGetUserPolicyAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getUserPolicy.auth.req.vtl",
+      "response_template": "inline/QueryGetUserPolicyAuthFN.res.vtl"
+    },
+    "QueryGetUsersAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getUsers.auth.req.vtl",
+      "response_template": "inline/QueryGetUsersAuthFN.res.vtl"
+    },
+    "QueryListApproversDataResolverFn": {
+      "data_source": "ApproversTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.listApprovers.req.vtl",
+      "response_template": "Query.listApprovers.res.vtl"
+    },
+    "QueryListEligibilitiesDataResolverFn": {
+      "data_source": "EligibilityTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.listEligibilities.req.vtl",
+      "response_template": "Query.listEligibilities.res.vtl"
+    },
+    "QueryListGroupsAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.listGroups.auth.req.vtl",
+      "response_template": "inline/QueryListGroupsAuthFN.res.vtl"
+    },
+    "QueryListRequestsDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.listRequests.req.vtl",
+      "response_template": "Query.listRequests.res.vtl"
+    },
+    "QueryListSessionsDataResolverFn": {
+      "data_source": "sessionsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.listSessions.req.vtl",
+      "response_template": "Query.listSessions.res.vtl"
+    },
+    "QueryListSettingsDataResolverFn": {
+      "data_source": "SettingsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.listSettings.req.vtl",
+      "response_template": "Query.listSettings.res.vtl"
+    },
+    "QueryRequestByApproverAndStatusDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.requestByApproverAndStatus.req.vtl",
+      "response_template": "Query.requestByApproverAndStatus.res.vtl"
+    },
+    "QueryRequestByEmailAndStatusDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.requestByEmailAndStatus.req.vtl",
+      "response_template": "Query.requestByEmailAndStatus.res.vtl"
+    },
+    "QueryRequestByStatusDataResolverFn": {
+      "data_source": "requestsTable",
+      "function_version": "2018-05-29",
+      "request_template": "Query.requestByStatus.req.vtl",
+      "response_template": "Query.requestByStatus.res.vtl"
+    },
+    "QueryUpdateRequestDataAuthFN": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.updateRequestData.auth.req.vtl",
+      "response_template": "inline/QueryUpdateRequestDataAuthFN.res.vtl"
+    },
+    "QuerygetApproversauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getApprovers.auth.1.req.vtl",
+      "response_template": "inline/QuerygetApproversauth0Function.res.vtl"
+    },
+    "QuerygetRequestsauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getRequests.auth.1.req.vtl",
+      "response_template": "inline/QuerygetRequestsauth0Function.res.vtl"
+    },
+    "QuerygetRequestspostAuth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getRequests.postAuth.1.req.vtl",
+      "response_template": "inline/QuerygetRequestspostAuth0Function.res.vtl"
+    },
+    "QuerygetSessionsauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Query.getSessions.auth.1.req.vtl",
+      "response_template": "inline/QuerygetSessionsauth0Function.res.vtl"
+    },
+    "RequestsApprover_idsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "requests.approver_ids.req.vtl",
+      "response_template": "requests.approver_ids.res.vtl"
+    },
+    "RequestsOwnerDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "requests.owner.req.vtl",
+      "response_template": "requests.owner.res.vtl"
+    },
+    "SessionsUsernameDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "sessions.username.req.vtl",
+      "response_template": "sessions.username.res.vtl"
+    },
+    "SettingsSlackTokenDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Settings.slackToken.req.vtl",
+      "response_template": "Settings.slackToken.res.vtl"
+    },
+    "SubscriptionOnCreateApproversDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onCreateApprovers.req.vtl",
+      "response_template": "Subscription.onCreateApprovers.res.vtl"
+    },
+    "SubscriptionOnCreateRequestsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onCreateRequests.req.vtl",
+      "response_template": "Subscription.onCreateRequests.res.vtl"
+    },
+    "SubscriptionOnPublishOUsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onPublishOUs.req.vtl",
+      "response_template": "Subscription.onPublishOUs.res.vtl"
+    },
+    "SubscriptionOnPublishPermissionsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onPublishPermissions.req.vtl",
+      "response_template": "Subscription.onPublishPermissions.res.vtl"
+    },
+    "SubscriptionOnPublishPolicyDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onPublishPolicy.req.vtl",
+      "response_template": "Subscription.onPublishPolicy.res.vtl"
+    },
+    "SubscriptionOnUpdateRequestsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onUpdateRequests.req.vtl",
+      "response_template": "Subscription.onUpdateRequests.res.vtl"
+    },
+    "SubscriptionOnUpdateSessionsDataResolverFn": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onUpdateSessions.req.vtl",
+      "response_template": "Subscription.onUpdateSessions.res.vtl"
+    },
+    "SubscriptiononCreateApproversauth0Function": {
+      "data_source": "NONE_DS",
+      "function_version": "2018-05-29",
+      "request_template": "Subscription.onCreateApprovers.auth.1.req.vtl",
+      "response_template": "inline/SubscriptiononCreateApproversauth0Function.res.vtl"
+    }
+  },
+  "resolvers": {
+    "Mutation.createApprovers": {
+      "type": "Mutation",
+      "field": "createApprovers",
+      "functions": [
+        "MutationcreateRequestsinit0Function",
+        "MutationcreateApproversinit1Function",
+        "MutationcreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.createApprovers.req.vtl",
+      "response_template": "inline/Mutation.createApprovers.res.vtl"
+    },
+    "Mutation.createEligibility": {
+      "type": "Mutation",
+      "field": "createEligibility",
+      "functions": [
+        "MutationcreateRequestsinit0Function",
+        "MutationcreateEligibilityinit1Function",
+        "MutationcreateEligibilityauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationCreateEligibilityDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.createEligibility.req.vtl",
+      "response_template": "inline/Mutation.createEligibility.res.vtl"
+    },
+    "Mutation.createRequests": {
+      "type": "Mutation",
+      "field": "createRequests",
+      "functions": [
+        "MutationcreateRequestsinit0Function",
+        "MutationcreateRequestsinit1Function",
+        "MutationcreateRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationCreateRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.createRequests.req.vtl",
+      "response_template": "inline/Mutation.createRequests.res.vtl"
+    },
+    "Mutation.createSessions": {
+      "type": "Mutation",
+      "field": "createSessions",
+      "functions": [
+        "MutationcreateRequestsinit0Function",
+        "MutationcreateSessionsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationCreateSessionsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.createSessions.req.vtl",
+      "response_template": "inline/Mutation.createSessions.res.vtl"
+    },
+    "Mutation.createSettings": {
+      "type": "Mutation",
+      "field": "createSettings",
+      "functions": [
+        "MutationcreateRequestsinit0Function",
+        "MutationcreateSettingsinit1Function",
+        "MutationcreateSettingsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationCreateSettingsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.createSettings.req.vtl",
+      "response_template": "inline/Mutation.createSettings.res.vtl"
+    },
+    "Mutation.deleteApprovers": {
+      "type": "Mutation",
+      "field": "deleteApprovers",
+      "functions": [
+        "MutationdeleteApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationDeleteApproversDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.deleteApprovers.req.vtl",
+      "response_template": "inline/Mutation.deleteApprovers.res.vtl"
+    },
+    "Mutation.deleteEligibility": {
+      "type": "Mutation",
+      "field": "deleteEligibility",
+      "functions": [
+        "MutationdeleteEligibilityauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationDeleteEligibilityDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.deleteEligibility.req.vtl",
+      "response_template": "inline/Mutation.deleteEligibility.res.vtl"
+    },
+    "Mutation.deleteRequests": {
+      "type": "Mutation",
+      "field": "deleteRequests",
+      "functions": [
+        "MutationdeleteRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationDeleteRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.deleteRequests.req.vtl",
+      "response_template": "inline/Mutation.deleteRequests.res.vtl"
+    },
+    "Mutation.deleteSessions": {
+      "type": "Mutation",
+      "field": "deleteSessions",
+      "functions": [
+        "MutationdeleteSessionsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationDeleteSessionsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.deleteSessions.req.vtl",
+      "response_template": "inline/Mutation.deleteSessions.res.vtl"
+    },
+    "Mutation.deleteSettings": {
+      "type": "Mutation",
+      "field": "deleteSettings",
+      "functions": [
+        "MutationdeleteSettingsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationDeleteSettingsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.deleteSettings.req.vtl",
+      "response_template": "inline/Mutation.deleteSettings.res.vtl"
+    },
+    "Mutation.invalidateOUCache": {
+      "type": "Mutation",
+      "field": "invalidateOUCache",
+      "functions": [
+        "MutationInvalidateOUCacheAuthFN",
+        "InvokeTeaminvalidateOUCacheLambdaDataSource"
+      ],
+      "request_template": "inline/Mutation.invalidateOUCache.req.vtl",
+      "response_template": "Mutation.invalidateOUCache.res.vtl"
+    },
+    "Mutation.publishOUs": {
+      "type": "Mutation",
+      "field": "publishOUs",
+      "functions": [
+        "MutationPublishOUsDataResolverFn",
+        "MutationpublishPolicyfinish0Function"
+      ],
+      "request_template": "inline/Mutation.publishOUs.req.vtl",
+      "response_template": "inline/Mutation.publishOUs.res.vtl"
+    },
+    "Mutation.publishPermissions": {
+      "type": "Mutation",
+      "field": "publishPermissions",
+      "functions": [
+        "MutationPublishPermissionsDataResolverFn",
+        "MutationpublishPolicyfinish0Function"
+      ],
+      "request_template": "inline/Mutation.publishPermissions.req.vtl",
+      "response_template": "inline/Mutation.publishPermissions.res.vtl"
+    },
+    "Mutation.publishPolicy": {
+      "type": "Mutation",
+      "field": "publishPolicy",
+      "functions": [
+        "MutationPublishPolicyDataResolverFn",
+        "MutationpublishPolicyfinish0Function"
+      ],
+      "request_template": "inline/Mutation.publishPolicy.req.vtl",
+      "response_template": "inline/Mutation.publishPolicy.res.vtl"
+    },
+    "Mutation.updateApprovers": {
+      "type": "Mutation",
+      "field": "updateApprovers",
+      "functions": [
+        "MutationupdateRequestsinit0Function",
+        "MutationupdateApproversinit1Function",
+        "MutationupdateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationUpdateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.updateApprovers.req.vtl",
+      "response_template": "inline/Mutation.updateApprovers.res.vtl"
+    },
+    "Mutation.updateEligibility": {
+      "type": "Mutation",
+      "field": "updateEligibility",
+      "functions": [
+        "MutationupdateRequestsinit0Function",
+        "MutationupdateEligibilityinit1Function",
+        "MutationupdateEligibilityauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationUpdateEligibilityDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.updateEligibility.req.vtl",
+      "response_template": "inline/Mutation.updateEligibility.res.vtl"
+    },
+    "Mutation.updateRequests": {
+      "type": "Mutation",
+      "field": "updateRequests",
+      "functions": [
+        "MutationupdateRequestsinit0Function",
+        "MutationupdateRequestsinit1Function",
+        "MutationupdateRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationUpdateRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.updateRequests.req.vtl",
+      "response_template": "inline/Mutation.updateRequests.res.vtl"
+    },
+    "Mutation.updateSessions": {
+      "type": "Mutation",
+      "field": "updateSessions",
+      "functions": [
+        "MutationupdateRequestsinit0Function",
+        "MutationupdateSessionsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationUpdateSessionsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.updateSessions.req.vtl",
+      "response_template": "inline/Mutation.updateSessions.res.vtl"
+    },
+    "Mutation.updateSettings": {
+      "type": "Mutation",
+      "field": "updateSettings",
+      "functions": [
+        "MutationupdateRequestsinit0Function",
+        "MutationupdateSettingsinit1Function",
+        "MutationupdateSettingsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "MutationUpdateSettingsDataResolverFn"
+      ],
+      "request_template": "inline/Mutation.updateSettings.req.vtl",
+      "response_template": "inline/Mutation.updateSettings.res.vtl"
+    },
+    "Mutation.validateRequest": {
+      "type": "Mutation",
+      "field": "validateRequest",
+      "functions": [
+        "MutationValidateRequestAuthFN",
+        "InvokeTeamvalidateRequestLambdaDataSource"
+      ],
+      "request_template": "inline/Mutation.validateRequest.req.vtl",
+      "response_template": "Mutation.validateRequest.res.vtl"
+    },
+    "Query.getAccounts": {
+      "type": "Query",
+      "field": "getAccounts",
+      "functions": [
+        "QueryGetAccountsAuthFN",
+        "InvokeTeamgetAccountsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getAccounts.req.vtl",
+      "response_template": "Query.getAccounts.res.vtl"
+    },
+    "Query.getApprovers": {
+      "type": "Query",
+      "field": "getApprovers",
+      "functions": [
+        "QuerygetApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryGetApproversDataResolverFn"
+      ],
+      "request_template": "inline/Query.getApprovers.req.vtl",
+      "response_template": "inline/Query.getApprovers.res.vtl"
+    },
+    "Query.getEligibility": {
+      "type": "Query",
+      "field": "getEligibility",
+      "functions": [
+        "QuerygetApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryGetEligibilityDataResolverFn"
+      ],
+      "request_template": "inline/Query.getEligibility.req.vtl",
+      "response_template": "inline/Query.getEligibility.res.vtl"
+    },
+    "Query.getIdCGroups": {
+      "type": "Query",
+      "field": "getIdCGroups",
+      "functions": [
+        "QueryGetIdCGroupsAuthFN",
+        "InvokeTeamgetIdCGroupsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getIdCGroups.req.vtl",
+      "response_template": "Query.getIdCGroups.res.vtl"
+    },
+    "Query.getLogs": {
+      "type": "Query",
+      "field": "getLogs",
+      "functions": [
+        "QueryGetLogsAuthFN",
+        "InvokeTeamqueryLogsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getLogs.req.vtl",
+      "response_template": "Query.getLogs.res.vtl"
+    },
+    "Query.getMgmtPermissions": {
+      "type": "Query",
+      "field": "getMgmtPermissions",
+      "functions": [
+        "QueryGetMgmtPermissionsAuthFN",
+        "InvokeTeamgetMgmtAccountDetailsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getMgmtPermissions.req.vtl",
+      "response_template": "Query.getMgmtPermissions.res.vtl"
+    },
+    "Query.getOU": {
+      "type": "Query",
+      "field": "getOU",
+      "functions": [
+        "QueryGetOUAuthFN",
+        "InvokeTeamgetOULambdaDataSource"
+      ],
+      "request_template": "inline/Query.getOU.req.vtl",
+      "response_template": "Query.getOU.res.vtl"
+    },
+    "Query.getOUAccounts": {
+      "type": "Query",
+      "field": "getOUAccounts",
+      "functions": [
+        "QueryGetOUAccountsAuthFN",
+        "InvokeTeamgetOUAccountsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getOUAccounts.req.vtl",
+      "response_template": "Query.getOUAccounts.res.vtl"
+    },
+    "Query.getOUs": {
+      "type": "Query",
+      "field": "getOUs",
+      "functions": [
+        "QueryGetOUsAuthFN",
+        "InvokeTeamgetOUsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getOUs.req.vtl",
+      "response_template": "Query.getOUs.res.vtl"
+    },
+    "Query.getPermissions": {
+      "type": "Query",
+      "field": "getPermissions",
+      "functions": [
+        "QueryGetPermissionsAuthFN",
+        "InvokeTeamgetPermissionsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getPermissions.req.vtl",
+      "response_template": "Query.getPermissions.res.vtl"
+    },
+    "Query.getRequests": {
+      "type": "Query",
+      "field": "getRequests",
+      "functions": [
+        "QuerygetRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryGetRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Query.getRequests.req.vtl",
+      "response_template": "inline/Query.getRequests.res.vtl"
+    },
+    "Query.getSessions": {
+      "type": "Query",
+      "field": "getSessions",
+      "functions": [
+        "QuerygetSessionsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryGetSessionsDataResolverFn"
+      ],
+      "request_template": "inline/Query.getSessions.req.vtl",
+      "response_template": "inline/Query.getSessions.res.vtl"
+    },
+    "Query.getSettings": {
+      "type": "Query",
+      "field": "getSettings",
+      "functions": [
+        "QuerygetApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryGetSettingsDataResolverFn"
+      ],
+      "request_template": "inline/Query.getSettings.req.vtl",
+      "response_template": "inline/Query.getSettings.res.vtl"
+    },
+    "Query.getUserPolicy": {
+      "type": "Query",
+      "field": "getUserPolicy",
+      "functions": [
+        "QueryGetUserPolicyAuthFN",
+        "InvokeTeamgetUserPolicyLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getUserPolicy.req.vtl",
+      "response_template": "Query.getUserPolicy.res.vtl"
+    },
+    "Query.getUsers": {
+      "type": "Query",
+      "field": "getUsers",
+      "functions": [
+        "QueryGetUsersAuthFN",
+        "InvokeTeamgetUsersLambdaDataSource"
+      ],
+      "request_template": "inline/Query.getUsers.req.vtl",
+      "response_template": "Query.getUsers.res.vtl"
+    },
+    "Query.listApprovers": {
+      "type": "Query",
+      "field": "listApprovers",
+      "functions": [
+        "QuerygetApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryListApproversDataResolverFn"
+      ],
+      "request_template": "inline/Query.listApprovers.req.vtl",
+      "response_template": "inline/Query.listApprovers.res.vtl"
+    },
+    "Query.listEligibilities": {
+      "type": "Query",
+      "field": "listEligibilities",
+      "functions": [
+        "QuerygetApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryListEligibilitiesDataResolverFn"
+      ],
+      "request_template": "inline/Query.listEligibilities.req.vtl",
+      "response_template": "inline/Query.listEligibilities.res.vtl"
+    },
+    "Query.listGroups": {
+      "type": "Query",
+      "field": "listGroups",
+      "functions": [
+        "QueryListGroupsAuthFN",
+        "InvokeTeamListGroupsLambdaDataSource"
+      ],
+      "request_template": "inline/Query.listGroups.req.vtl",
+      "response_template": "Query.listGroups.res.vtl"
+    },
+    "Query.listRequests": {
+      "type": "Query",
+      "field": "listRequests",
+      "functions": [
+        "QuerygetRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryListRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Query.listRequests.req.vtl",
+      "response_template": "inline/Query.listRequests.res.vtl"
+    },
+    "Query.listSessions": {
+      "type": "Query",
+      "field": "listSessions",
+      "functions": [
+        "QuerygetSessionsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryListSessionsDataResolverFn"
+      ],
+      "request_template": "inline/Query.listSessions.req.vtl",
+      "response_template": "inline/Query.listSessions.res.vtl"
+    },
+    "Query.listSettings": {
+      "type": "Query",
+      "field": "listSettings",
+      "functions": [
+        "QuerygetApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryListSettingsDataResolverFn"
+      ],
+      "request_template": "inline/Query.listSettings.req.vtl",
+      "response_template": "inline/Query.listSettings.res.vtl"
+    },
+    "Query.requestByApproverAndStatus": {
+      "type": "Query",
+      "field": "requestByApproverAndStatus",
+      "functions": [
+        "QuerygetRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryRequestByApproverAndStatusDataResolverFn"
+      ],
+      "request_template": "inline/Query.requestByApproverAndStatus.req.vtl",
+      "response_template": "inline/Query.requestByApproverAndStatus.res.vtl"
+    },
+    "Query.requestByEmailAndStatus": {
+      "type": "Query",
+      "field": "requestByEmailAndStatus",
+      "functions": [
+        "QuerygetRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryRequestByEmailAndStatusDataResolverFn"
+      ],
+      "request_template": "inline/Query.requestByEmailAndStatus.req.vtl",
+      "response_template": "inline/Query.requestByEmailAndStatus.res.vtl"
+    },
+    "Query.requestByStatus": {
+      "type": "Query",
+      "field": "requestByStatus",
+      "functions": [
+        "QuerygetRequestsauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "QueryRequestByStatusDataResolverFn"
+      ],
+      "request_template": "inline/Query.requestByStatus.req.vtl",
+      "response_template": "inline/Query.requestByStatus.res.vtl"
+    },
+    "Query.updateRequestData": {
+      "type": "Query",
+      "field": "updateRequestData",
+      "functions": [
+        "QueryUpdateRequestDataAuthFN",
+        "InvokeTeamupdateRequestLambdaDataSource"
+      ],
+      "request_template": "inline/Query.updateRequestData.req.vtl",
+      "response_template": "Query.updateRequestData.res.vtl"
+    },
+    "Query.validateRequest": {
+      "type": "Query",
+      "field": "validateRequest",
+      "functions": [
+        "MutationValidateRequestAuthFN",
+        "InvokeTeamvalidateRequestLambdaDataSource"
+      ],
+      "request_template": "inline/Query.validateRequest.req.vtl",
+      "response_template": "Query.validateRequest.res.vtl"
+    },
+    "Settings.slackToken": {
+      "type": "Settings",
+      "field": "slackToken",
+      "functions": [
+        "SettingsSlackTokenDataResolverFn"
+      ],
+      "request_template": "inline/Settings.slackToken.req.vtl",
+      "response_template": "inline/Settings.slackToken.res.vtl"
+    },
+    "Subscription.onCreateApprovers": {
+      "type": "Subscription",
+      "field": "onCreateApprovers",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onCreateApprovers.req.vtl",
+      "response_template": "inline/Subscription.onCreateApprovers.res.vtl"
+    },
+    "Subscription.onCreateEligibility": {
+      "type": "Subscription",
+      "field": "onCreateEligibility",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onCreateEligibility.req.vtl",
+      "response_template": "inline/Subscription.onCreateEligibility.res.vtl"
+    },
+    "Subscription.onCreateRequests": {
+      "type": "Subscription",
+      "field": "onCreateRequests",
+      "functions": [
+        "SubscriptionOnCreateRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onCreateRequests.req.vtl",
+      "response_template": "inline/Subscription.onCreateRequests.res.vtl"
+    },
+    "Subscription.onCreateSettings": {
+      "type": "Subscription",
+      "field": "onCreateSettings",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onCreateSettings.req.vtl",
+      "response_template": "inline/Subscription.onCreateSettings.res.vtl"
+    },
+    "Subscription.onDeleteApprovers": {
+      "type": "Subscription",
+      "field": "onDeleteApprovers",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onDeleteApprovers.req.vtl",
+      "response_template": "inline/Subscription.onDeleteApprovers.res.vtl"
+    },
+    "Subscription.onDeleteEligibility": {
+      "type": "Subscription",
+      "field": "onDeleteEligibility",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onDeleteEligibility.req.vtl",
+      "response_template": "inline/Subscription.onDeleteEligibility.res.vtl"
+    },
+    "Subscription.onDeleteSettings": {
+      "type": "Subscription",
+      "field": "onDeleteSettings",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onDeleteSettings.req.vtl",
+      "response_template": "inline/Subscription.onDeleteSettings.res.vtl"
+    },
+    "Subscription.onPublishOUs": {
+      "type": "Subscription",
+      "field": "onPublishOUs",
+      "functions": [
+        "SubscriptionOnPublishOUsDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onPublishOUs.req.vtl",
+      "response_template": "inline/Subscription.onPublishOUs.res.vtl"
+    },
+    "Subscription.onPublishPermissions": {
+      "type": "Subscription",
+      "field": "onPublishPermissions",
+      "functions": [
+        "SubscriptionOnPublishPermissionsDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onPublishPermissions.req.vtl",
+      "response_template": "inline/Subscription.onPublishPermissions.res.vtl"
+    },
+    "Subscription.onPublishPolicy": {
+      "type": "Subscription",
+      "field": "onPublishPolicy",
+      "functions": [
+        "SubscriptionOnPublishPolicyDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onPublishPolicy.req.vtl",
+      "response_template": "inline/Subscription.onPublishPolicy.res.vtl"
+    },
+    "Subscription.onUpdateApprovers": {
+      "type": "Subscription",
+      "field": "onUpdateApprovers",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onUpdateApprovers.req.vtl",
+      "response_template": "inline/Subscription.onUpdateApprovers.res.vtl"
+    },
+    "Subscription.onUpdateEligibility": {
+      "type": "Subscription",
+      "field": "onUpdateEligibility",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onUpdateEligibility.req.vtl",
+      "response_template": "inline/Subscription.onUpdateEligibility.res.vtl"
+    },
+    "Subscription.onUpdateRequests": {
+      "type": "Subscription",
+      "field": "onUpdateRequests",
+      "functions": [
+        "SubscriptionOnUpdateRequestsDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onUpdateRequests.req.vtl",
+      "response_template": "inline/Subscription.onUpdateRequests.res.vtl"
+    },
+    "Subscription.onUpdateSessions": {
+      "type": "Subscription",
+      "field": "onUpdateSessions",
+      "functions": [
+        "SubscriptionOnUpdateSessionsDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onUpdateSessions.req.vtl",
+      "response_template": "inline/Subscription.onUpdateSessions.res.vtl"
+    },
+    "Subscription.onUpdateSettings": {
+      "type": "Subscription",
+      "field": "onUpdateSettings",
+      "functions": [
+        "SubscriptiononCreateApproversauth0Function",
+        "QuerygetRequestspostAuth0Function",
+        "SubscriptionOnCreateApproversDataResolverFn"
+      ],
+      "request_template": "inline/Subscription.onUpdateSettings.req.vtl",
+      "response_template": "inline/Subscription.onUpdateSettings.res.vtl"
+    },
+    "requests.approver_ids": {
+      "type": "requests",
+      "field": "approver_ids",
+      "functions": [
+        "RequestsApprover_idsDataResolverFn"
+      ],
+      "request_template": "inline/requests.approver_ids.req.vtl",
+      "response_template": "inline/requests.approver_ids.res.vtl"
+    },
+    "requests.owner": {
+      "type": "requests",
+      "field": "owner",
+      "functions": [
+        "RequestsOwnerDataResolverFn"
+      ],
+      "request_template": "inline/requests.owner.req.vtl",
+      "response_template": "inline/requests.owner.res.vtl"
+    },
+    "sessions.approver_ids": {
+      "type": "sessions",
+      "field": "approver_ids",
+      "functions": [
+        "RequestsApprover_idsDataResolverFn"
+      ],
+      "request_template": "inline/sessions.approver_ids.req.vtl",
+      "response_template": "inline/sessions.approver_ids.res.vtl"
+    },
+    "sessions.owner": {
+      "type": "sessions",
+      "field": "owner",
+      "functions": [
+        "RequestsOwnerDataResolverFn"
+      ],
+      "request_template": "inline/sessions.owner.req.vtl",
+      "response_template": "inline/sessions.owner.res.vtl"
+    },
+    "sessions.username": {
+      "type": "sessions",
+      "field": "username",
+      "functions": [
+        "SessionsUsernameDataResolverFn"
+      ],
+      "request_template": "inline/sessions.username.req.vtl",
+      "response_template": "inline/sessions.username.res.vtl"
+    }
+  }
+}

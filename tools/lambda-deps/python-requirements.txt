@@ -1,0 +1,14 @@
+# Pinned by tools/build-lambdas.py --lock. Do not edit by hand.
+boto3==1.45.2
+botocore==1.45.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+jmespath==1.1.0
+python-dateutil==4.0.0
+requests-aws-sign==0.1.6
+requests==2.34.2
+s3transfer==0.19.4
+slack_sdk==3.52.0
+tzdata==2026.6
+urllib3==2.8.1

@@ -1,0 +1,11 @@
+This repository contains files copied from, or generated from,
+https://github.com/aws-samples/iam-identity-center-team (MIT No Attribution,
+Copyright Amazon.com, Inc. or its affiliates):
+
+  lambda/src/        Lambda function sources, unmodified
+  lambda/dist/       the same sources packaged with their dependencies
+  stepfunctions/     Step Functions definitions, unmodified
+  appsync/           GraphQL schema and resolver templates generated from the
+                     upstream Amplify schema and resolver overrides
+
+The exact upstream commit is recorded in the UPSTREAM file.
