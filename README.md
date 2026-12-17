@@ -1,132 +1,510 @@
-# terraform-aws-iam-identity-center-team
+<div align="center">
 
-Terraform module that deploys [TEAM](https://aws-samples.github.io/iam-identity-center-team/)
-(Temporary Elevated Access Management for AWS IAM Identity Center) as plain
-Terraform resources.
+<img src="https://raw.githubusercontent.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/main/assets/emblem.svg?sanitize=true" width="88" alt="A clock with a third of its rim marked, the emblem of the TEAM module: access that ends on time">
 
-Upstream ships TEAM as an Amplify Gen 1 project: a CloudFormation stack creates
-an Amplify app with an `AdministratorAccess` service role, and the Amplify
-build generates and deploys the backend from a CodeCommit repository. This
-module creates that backend directly, so there is no Amplify CLI, no build
-role with administrator rights and no CloudFormation stack to reason about.
+# ⏳ terraform-aws-iam-identity-center-team
 
-> **Status: not yet applied to an AWS account.** The module passes
-> `terraform validate` and its mocked tests, and the frontend builds against
-> its outputs. Nothing has been deployed with it so far. Treat the first apply
-> as a test and do it in a non-production organization or account first.
+### Temporary elevated access for IAM Identity Center, as plain Terraform.
 
-## What it creates
+**A Terraform module that deploys [TEAM](https://aws-samples.github.io/iam-identity-center-team/),
+AWS's open-source approval workflow for time-bound access to AWS accounts.** Upstream ships it as an
+Amplify project that builds itself inside your account with an administrator role. This module
+creates the same backend as ordinary resources you can read, plan and review.
 
-| Area | Resources |
-| --- | --- |
-| Sign-in | Cognito user pool, hosted UI domain, web client, SAML provider for IAM Identity Center, identity pool, `Admin` and `Auditors` groups, pre token generation trigger |
-| API | AppSync GraphQL API with 66 pipeline resolvers and 100 functions, generated from the upstream schema |
-| Data | 6 DynamoDB tables (requests, sessions, Approvers, Eligibility, Settings, OUAccountsCache) |
-| Logic | 21 Lambda functions, 5 Step Functions state machines, SNS topic |
-| Audit | CloudTrail Lake event data store (or an existing one) |
-| Web app | Amplify Hosting app and branch, with upstream's rewrites and security headers |
+<br>
 
-Lambda code, state machine definitions and the GraphQL schema are upstream's,
-unmodified. `UPSTREAM` records the commit they were taken from (v1.5.2).
+[![registry](https://img.shields.io/badge/registry-agusgonzaleznic%2Fiam--identity--center--team%2Faws-555D6D?style=for-the-badge&labelColor=1A1D23&logo=terraform&logoColor=FAFAFA)](https://registry.terraform.io/modules/agusgonzaleznic/iam-identity-center-team/aws)
+[![release](https://img.shields.io/github/v/release/agusgonzaleznic/terraform-aws-iam-identity-center-team?style=for-the-badge&labelColor=1A1D23&color=555D6D&logo=github&logoColor=FAFAFA)](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/releases)
+<br>
+![terraform](https://img.shields.io/badge/Terraform-%3E%3D_1.17-555D6D?style=for-the-badge&labelColor=1A1D23&logo=terraform&logoColor=FAFAFA)
+![aws provider](https://img.shields.io/badge/AWS_provider-%3E%3D_6.75-555D6D?style=for-the-badge&labelColor=1A1D23)
+![upstream](https://img.shields.io/badge/TEAM-v1.5.2-555D6D?style=for-the-badge&labelColor=1A1D23)
+<br>
+![ci](https://img.shields.io/badge/CI-fmt_%C2%B7_validate_%C2%B7_mocked_tests-555D6D?style=for-the-badge&labelColor=1A1D23)
+![licence](https://img.shields.io/badge/licence-Apache--2.0-555D6D?style=for-the-badge&labelColor=1A1D23)
 
-## Requirements
+<br>
 
-Terraform `>= 1.17` and the AWS provider `>= 6.75`. Built and tested with Terraform 1.17.3 (pinned in `mise.toml`) and AWS provider 6.75.0.
+**[Status](#-status) · [Quick start](#-quick-start) · [What it builds](#-what-it-builds) · [Deploying](#-from-zero-to-sign-in) · [Defaults](#-where-it-differs-from-upstream) · [Limits](#-what-it-doesnt-do) · [Reference](#-reference) · [Upstream](#-following-upstream) · [CI](#-what-ci-checks) · [Contributing](#-contributing) · [Releases](#-how-a-release-happens) · [Support](#-support-this-project) · [Licence](#-licence)**
 
-## Usage
+</div>
+
+---
+
+## 🚦 Status
+
+**As of 17 December 2026 I have not applied this module to an AWS account, and no version is
+released.** It passes `terraform validate` and its tests against a mocked AWS provider, and the web
+app builds against its outputs. That shows the module is wired correctly. It doesn't show that TEAM
+works once deployed. Treat your first apply as a test, in an organization or account you can afford
+to break, and tell me what you find.
+
+## 🧭 What this is
+
+[TEAM](https://github.com/aws-samples/iam-identity-center-team) (Temporary Elevated Access
+Management) lets a person ask for a permission set on an account for a few hours, routes the request
+to an approver, grants the access when the time comes and removes it when the time is up. Every
+session is recorded and can be audited.
+
+Upstream deploys it with shell scripts and one CloudFormation stack. That stack creates an Amplify
+app with the `AdministratorAccess` policy, and the Amplify build then generates and deploys the
+backend from a CodeCommit repository. Most of what ends up in your account is in no file you can
+read beforehand.
+
+This module creates that backend directly: the sign-in, the GraphQL API with every resolver, the
+tables, the functions, the state machines and the hosting. The Lambda code, the state machine
+definitions and the GraphQL schema are upstream's, unmodified, taken from release v1.5.2. The file
+[`UPSTREAM`](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/UPSTREAM)
+records the exact commit.
+
+It needs Terraform 1.17 or newer. OpenTofu numbers its releases differently and refuses that
+constraint, so as of 17 December 2026 the module is Terraform only.
+
+## ⚡ Quick start
 
 ```hcl
 module "team" {
-  source = "git::ssh://git@github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team.git?ref=<commit>"
+  source  = "agusgonzaleznic/iam-identity-center-team/aws"
+  version = "~> 1.0"
 
   idc_login_url      = "https://d-1234567890.awsapps.com/start"
   team_admin_group   = "team-admins"
   team_auditor_group = "team-auditors"
-
-  saml_metadata_url = null # set in step 3
 }
 
-output "team_saml_application" { value = module.team.saml_application }
-output "team_frontend" { value = module.team.frontend }
+output "team_saml_application" {
+  value = module.team.saml_application
+}
+
+output "team_frontend" {
+  value = module.team.frontend
+}
 ```
 
-Deploy it in the account that is delegated administrator for IAM Identity
-Center (upstream advises against the management account), in the Region of
-the Identity Center instance.
+Three inputs are required: the URL of your IAM Identity Center access portal, and the display names
+of the two Identity Center groups whose members administer and audit TEAM. Everything else has a
+default, listed in the [reference](#-reference).
 
-1. **Management account, once.** Enable trusted access for `account`,
-   `cloudtrail` and `sso`, then register the TEAM account as delegated
-   administrator: `modules/delegated-admin`.
-2. **First apply** with `saml_metadata_url = null`.
-3. **Identity Center application.** In the Identity Center console add a
-   custom SAML 2.0 application using the `saml_application` output (start URL,
-   ACS URL, audience), map `Subject` to `${user:subject}` (persistent) and add
-   the attribute `Email` = `${user:email}` (basic). Assign the users or groups
-   that may use TEAM. Copy the application's SAML metadata URL into
-   `saml_metadata_url` and apply again. Identity Center has no API for custom
-   SAML applications, so this step cannot be Terraform.
-4. **Publish the web app.**
+Until the first release, use the Git source with a commit instead of `source` and `version`:
 
-   ```sh
-   git clone --branch v1.5.2 https://github.com/aws-samples/iam-identity-center-team upstream
-   terraform output -json team_frontend > frontend.json
-   tools/deploy-frontend.sh upstream frontend.json
-   ```
+```hcl
+  source = "git::https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team.git?ref=<commit>"
+```
 
-   Repeat this step when an apply changes the `frontend` output.
+Apply it in the account that is delegated administrator for IAM Identity Center, in the Region of
+your Identity Center instance. One apply isn't enough to sign in:
+[from zero to sign-in](#-from-zero-to-sign-in) has the four steps.
 
-## Differences from upstream
+## 📦 What it builds
 
-Deliberate:
+```mermaid
+flowchart TD
+  U["A person in<br/>IAM Identity Center"] -->|"SAML"| COG["Cognito user pool<br/>hosted UI · web client"]
+  COG --> PTG["Pre token generation function<br/>Identity Center groups become<br/>Admin and Auditors claims"]
+  COG --> WEB["Amplify Hosting<br/>the React app"]
+  WEB -->|"GraphQL"| API["AppSync API<br/>66 resolvers · 100 pipeline functions"]
+  API --> DDB["6 DynamoDB tables<br/>requests · sessions · Approvers<br/>Eligibility · Settings · OUAccountsCache"]
+  API --> FN["13 functions behind the API<br/>accounts · OUs · permission sets<br/>users · groups · logs"]
+  DDB -->|"stream of requests"| RT["Router function"]
+  RT --> D1{"Approval needed?"}
+  D1 -->|"yes"| APP["Approval state machine"]
+  D1 -->|"no"| SCH["Schedule state machine"]
+  APP -->|"approved"| SCH
+  APP -->|"rejected or cancelled"| REJ["Reject state machine"]
+  SCH --> GR["Grant state machine<br/>creates the account assignment"]
+  GR -->|"when the time is up"| RV["Revoke state machine<br/>deletes the account assignment"]
+  GR --> NT["Notifications function<br/>SNS · SES · Slack"]
+  RV --> NT
+  DDB -->|"stream of sessions"| LG["Log collector function"]
+  LG --> CT["CloudTrail Lake<br/>event data store"]
+  RV --> OUT["Access granted for the approved window,<br/>removed at its end, with a record of the session"]
+  CT --> OUT
 
-- No Amplify build role with `AdministratorAccess`, no CodeCommit repository,
-  no deployment bucket.
-- Cognito self sign-up is off. Upstream leaves it on; only federated users are
-  meant to exist.
-- Lambda IAM statements name the exact DynamoDB tables instead of
-  `table/Settings-*` style wildcards.
-- The pre token generation function gets no API permission and no API
-  environment variables. Its code uses neither, and they would make the user
-  pool and the API depend on each other.
-- Lambda and AppSync log groups are managed, with a retention period.
-- DynamoDB tables and the user pool have deletion protection by default.
-- `Query.updateRequestData` has no resolver. Upstream wires it to a
-  `teamupdateRequest` function that does not exist in its repository.
-- Resource names: `<name>-...` instead of Amplify's generated names.
+  classDef default fill:#FFFFFF,stroke:#89909F,color:#1A1D23
+  classDef decide fill:#E9EAED,stroke:#555D6D,color:#1A1D23
+  classDef outcome fill:#FFFFFF,stroke:#DE3412,stroke-width:2px,color:#1A1D23
+  class D1 decide
+  class OUT outcome
+```
 
-Not yet covered:
+| Area | File | What the module creates |
+|---|---|---|
+| Sign-in | `cognito.tf` | A user pool with a hosted UI domain, a web client, the `Admin` and `Auditors` groups, an identity pool with two empty roles, and a SAML provider once `saml_metadata_url` is set |
+| API | `appsync.tf` | One AppSync GraphQL API with 20 data sources, 100 pipeline functions and 66 resolvers, its log group and two IAM roles |
+| Data | `dynamodb.tf` | 6 tables, on demand, encrypted, with streams, point-in-time recovery and deletion protection |
+| Functions | `lambda.tf` | 21 Lambda functions on arm64 (18 Python 3.13, 3 Node.js 22), each with its own role and log group, and two stream triggers |
+| Workflows | `stepfunctions.tf` | 5 state machines with a role each, and a log group encrypted with its own KMS key |
+| Notifications | `sns.tf` | One SNS topic, encrypted with the AWS managed key |
+| Audit | `cloudtrail.tf` | One CloudTrail Lake event data store for management events, unless you pass an existing one |
+| Web app | `hosting.tf` | An Amplify Hosting app and its `main` branch, with upstream's rewrites and security headers |
+| Management account | `modules/delegated-admin` | A separate small module: the three delegated administrator registrations TEAM needs |
 
-- Custom domain association for the web app (`custom_domain` only sets the
-  sign-in redirect URLs).
-- Migration of data from an existing upstream deployment.
+The API is the part upstream never writes down. Its schema uses Amplify directives such as `@model`
+and `@auth`, which the Amplify CLI expands into resolvers while it deploys. I run that same expansion
+offline, with Amplify's own transformer and upstream's feature flags, and keep the result in
+`appsync/`: the compiled schema, 334 mapping templates and a manifest that `appsync.tf` loops over.
 
-One point to know about: the resolvers are generated with
-`@aws-amplify/graphql-transformer` 2.5.3, the current release. Upstream builds
-with whatever version Amplify CLI 14.0.0 resolves at build time, so the two
-can differ in generated resolver code. The feature flags are upstream's.
+## 🚀 From zero to sign-in
 
-## Updating to a new upstream release
+```mermaid
+flowchart TD
+  A["1 · Management account<br/>trusted access and<br/>modules/delegated-admin"] --> B["2 · TEAM account<br/>first apply, saml_metadata_url = null"]
+  B --> C["3 · Identity Center console<br/>custom SAML application from<br/>the saml_application output"]
+  C --> D["Second apply<br/>with saml_metadata_url set"]
+  D --> E["4 · tools/deploy-frontend.sh<br/>builds and publishes the web app"]
+  E --> F["People sign in at app_url"]
+
+  classDef default fill:#FFFFFF,stroke:#89909F,color:#1A1D23
+  classDef outcome fill:#FFFFFF,stroke:#DE3412,stroke-width:2px,color:#1A1D23
+  class F outcome
+```
+
+**1. Management account, once.** Enable trusted access for `account.amazonaws.com`,
+`cloudtrail.amazonaws.com` and `sso.amazonaws.com` wherever you manage your organization, then
+register the TEAM account as delegated administrator for the three:
+
+```hcl
+module "team_delegated_admin" {
+  source  = "agusgonzaleznic/iam-identity-center-team/aws//modules/delegated-admin"
+  version = "~> 1.0"
+
+  team_account_id = "111122223333"
+}
+```
+
+**2. First apply.** Apply the module from the [quick start](#-quick-start) in the TEAM account. Leave
+`saml_metadata_url` at `null`.
+
+**3. The Identity Center application.** Identity Center has no API for custom SAML applications, so
+this step is by hand. In the Identity Center console add a custom SAML 2.0 application with the
+three values of the `saml_application` output:
+
+| Console field | Output |
+|---|---|
+| Application start URL | `saml_application.start_url` |
+| Application ACS URL | `saml_application.acs_url` |
+| Application SAML audience | `saml_application.audience` |
+
+Map `Subject` to `${user:subject}` with the format `persistent`, add the attribute `Email` with the
+value `${user:email}` and the format `basic`, and assign the people or groups who may use TEAM. Copy
+the application's SAML metadata URL into `saml_metadata_url` and apply again.
+
+**4. Publish the web app.** The React app is built against the values of your deployment, so it's
+uploaded after the apply. Clone this repository and upstream at the commit in `UPSTREAM`:
+
+```sh
+git clone https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team.git
+git clone --branch v1.5.2 https://github.com/aws-samples/iam-identity-center-team.git upstream
+
+terraform output -json team_frontend > frontend.json
+terraform-aws-iam-identity-center-team/tools/deploy-frontend.sh upstream frontend.json
+```
+
+The script needs Node.js, npm, jq, zip, curl and the AWS CLI with credentials for the TEAM account.
+It refuses an upstream checkout at any other commit. Run it again whenever an apply changes the
+`frontend` output.
+
+## 🔒 Where it differs from upstream
+
+On purpose:
+
+| Topic | Upstream | This module |
+|---|---|---|
+| Deployment role | An Amplify service role with `AdministratorAccess` builds the backend | No such role. Terraform creates the resources with whatever identity you run it as |
+| Source repository | CodeCommit, or an external repository with a token in Secrets Manager | None |
+| Self sign-up in Cognito | Open | Off. Only people arriving from Identity Center, or created by an administrator, get an account |
+| Lambda permissions on tables | Wildcards such as `table/Settings-*` | The ARN of each table the function uses |
+| Pre token generation function | May call the API and gets its ID and URL | Gets neither. Its code uses neither, and the user pool and the API would otherwise depend on each other |
+| Log groups | Created by the services, kept for ever | Created here, kept for `log_retention_in_days` (90 by default). The state machines keep upstream's 14 days |
+| Deletion protection | Off | On for the tables and the user pool (`deletion_protection`) |
+| `Query.updateRequestData` | Wired to a function `teamupdateRequest` that isn't in upstream's repository | No resolver |
+| Resource names | Generated by Amplify | `<name>-...`, with `name` defaulting to `team` |
+
+Kept as upstream has it, and worth knowing before you apply:
+
+- **The grant and revoke state machines may create, change and delete IAM roles in the TEAM
+  account** (`iam:CreateRole`, `iam:DeleteRole`, `iam:AttachRolePolicy`, `iam:PutRolePolicy` and
+  more, on every resource). Upstream grants this so that Identity Center can provision a permission
+  set while it makes an assignment.
+- **The event data store keeps events for 7 days** (`cloudtrail_retention_days`), and it's created
+  without termination protection.
+- **`ses:SendEmail` is allowed on every identity** for the notifications function and four of the
+  state machines.
+
+One difference I didn't choose. The resolvers come from `@aws-amplify/graphql-transformer` 2.5.3,
+the newest release on 17 December 2026. Upstream builds with Amplify CLI 14.0.0, which installs
+whichever transformer release is current at build time. Their generated resolver code can differ
+from mine.
+
+## 🧱 What it doesn't do
+
+- **It hasn't run in a real account.** See [status](#-status).
+- **No OpenTofu.** The Terraform version floor rules it out.
+- **No Identity Center application.** Step 3 above is by hand, because the API doesn't offer it.
+- **No frontend in the plan.** Terraform creates the hosting. A script uploads the app.
+- **No custom domain association.** `custom_domain` sets the sign-in redirect URLs to your host
+  name. You attach the domain to the Amplify app yourself.
+- **No trusted access.** `modules/delegated-admin` registers the delegated administrators. It
+  doesn't enable the three services in your organization.
+- **No migration.** There's no path from an existing upstream deployment to this module: the tables
+  and the user pool have different names.
+- **No upstream patches.** The Lambda code and the state machines are upstream's as they are,
+  including their bugs.
+- **One copy per `name`.** Two copies in the same account and Region need two different values.
+
+## 📘 Reference
+
+The block between the markers below is generated by the `terraform_docs` pre-commit hook from the
+module's `.tf` files. I don't edit it by hand.
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.75 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_amplify_app.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/amplify_app) | resource |
+| [aws_amplify_branch.main](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/amplify_branch) | resource |
+| [aws_appsync_datasource.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appsync_datasource) | resource |
+| [aws_appsync_function.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appsync_function) | resource |
+| [aws_appsync_graphql_api.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appsync_graphql_api) | resource |
+| [aws_appsync_resolver.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/appsync_resolver) | resource |
+| [aws_cloudtrail_event_data_store.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudtrail_event_data_store) | resource |
+| [aws_cloudwatch_log_group.appsync](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_cloudwatch_log_group.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_cloudwatch_log_group.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_cognito_identity_pool.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_identity_pool) | resource |
+| [aws_cognito_identity_pool_roles_attachment.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_identity_pool_roles_attachment) | resource |
+| [aws_cognito_identity_provider.idc](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_identity_provider) | resource |
+| [aws_cognito_resource_server.api](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_resource_server) | resource |
+| [aws_cognito_user_group.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_group) | resource |
+| [aws_cognito_user_pool.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool) | resource |
+| [aws_cognito_user_pool_client.machine_auth](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_client) | resource |
+| [aws_cognito_user_pool_client.web](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_client) | resource |
+| [aws_cognito_user_pool_domain.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_domain) | resource |
+| [aws_dynamodb_table.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/dynamodb_table) | resource |
+| [aws_iam_role.appsync_data_sources](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role.identity_pool](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.appsync_data_sources](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_kms_alias.sfn_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
+| [aws_kms_key.sfn_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
+| [aws_lambda_event_source_mapping.get_logs_sessions](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_event_source_mapping) | resource |
+| [aws_lambda_event_source_mapping.router_requests](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_event_source_mapping) | resource |
+| [aws_lambda_function.pre_token_generation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_lambda_function.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_lambda_permission.cognito_pre_token_generation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
+| [aws_sfn_state_machine.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sfn_state_machine) | resource |
+| [aws_sns_topic.notifications](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sns_topic) | resource |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_iam_policy_document.appsync_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.appsync_data_sources](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.identity_pool_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.lambda_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.sfn_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.sfn_logs_key](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_cloudtrail_audit_logs"></a> [cloudtrail\_audit\_logs](#input\_cloudtrail\_audit\_logs) | Management events the TEAM CloudTrail Lake event data store ingests: read\_write, read, write or none. Ignored when cloudtrail\_event\_data\_store\_arn is set. | `string` | `"read_write"` | no |
+| <a name="input_cloudtrail_event_data_store_arn"></a> [cloudtrail\_event\_data\_store\_arn](#input\_cloudtrail\_event\_data\_store\_arn) | ARN of an existing CloudTrail Lake event data store to query for session activity. Null creates one. | `string` | `null` | no |
+| <a name="input_cloudtrail_organization_enabled"></a> [cloudtrail\_organization\_enabled](#input\_cloudtrail\_organization\_enabled) | Collect events from every account in the organization. Needs the account to be the management account or a CloudTrail delegated administrator. | `bool` | `true` | no |
+| <a name="input_cloudtrail_retention_days"></a> [cloudtrail\_retention\_days](#input\_cloudtrail\_retention\_days) | Retention of the event data store this module creates. Upstream uses 7. | `number` | `7` | no |
+| <a name="input_cognito_domain_prefix"></a> [cognito\_domain\_prefix](#input\_cognito\_domain\_prefix) | Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses the value of name, a hyphen and the account ID. | `string` | `null` | no |
+| <a name="input_custom_domain"></a> [custom\_domain](#input\_custom\_domain) | Host name the app is served on, for example team.example.com. Used for the sign-in redirect URLs. Null uses the Amplify default domain. The domain association itself is not managed here. | `string` | `null` | no |
+| <a name="input_deletion_protection"></a> [deletion\_protection](#input\_deletion\_protection) | Protect the DynamoDB tables and the Cognito user pool from deletion. | `bool` | `true` | no |
+| <a name="input_enable_machine_auth"></a> [enable\_machine\_auth](#input\_enable\_machine\_auth) | Create the Cognito resource server and client\_credentials app client that upstream's api-machine-auth.sh creates, for managing TEAM policies from automation. | `bool` | `false` | no |
+| <a name="input_idc_login_url"></a> [idc\_login\_url](#input\_idc\_login\_url) | IAM Identity Center access portal URL, for example https://d-1234567890.awsapps.com/start. Shown in the app and used in notifications. | `string` | n/a | yes |
+| <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | Retention of the Lambda and AppSync log groups. The Step Functions log group keeps upstream's 14 days. | `number` | `90` | no |
+| <a name="input_name"></a> [name](#input\_name) | Prefix for every resource name. Change it to run more than one copy in an account and Region. | `string` | `"team"` | no |
+| <a name="input_ou_cache_ttl"></a> [ou\_cache\_ttl](#input\_ou\_cache\_ttl) | Seconds the list of accounts in an OU is cached. | `number` | `604800` | no |
+| <a name="input_point_in_time_recovery"></a> [point\_in\_time\_recovery](#input\_point\_in\_time\_recovery) | Enable point-in-time recovery on the DynamoDB tables. | `bool` | `true` | no |
+| <a name="input_saml_metadata_url"></a> [saml\_metadata\_url](#input\_saml\_metadata\_url) | SAML metadata URL of the IAM Identity Center application created for TEAM. Leave null for the first apply, create the application from the saml\_application outputs, then set it. | `string` | `null` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | Tags added to every resource that supports them. | `map(string)` | `{}` | no |
+| <a name="input_team_admin_group"></a> [team\_admin\_group](#input\_team\_admin\_group) | Display name of the IAM Identity Center group whose members administer TEAM. | `string` | n/a | yes |
+| <a name="input_team_auditor_group"></a> [team\_auditor\_group](#input\_team\_auditor\_group) | Display name of the IAM Identity Center group whose members audit TEAM. | `string` | n/a | yes |
+
+## Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| <a name="output_app_url"></a> [app\_url](#output\_app\_url) | URL of the TEAM web app. |
+| <a name="output_event_data_store_arn"></a> [event\_data\_store\_arn](#output\_event\_data\_store\_arn) | CloudTrail Lake event data store queried for session activity. |
+| <a name="output_frontend"></a> [frontend](#output\_frontend) | What tools/deploy-frontend.sh needs to build and publish the web app: the Amplify app and branch, src/aws-exports.js and src/parameters.json. |
+| <a name="output_graphql_api"></a> [graphql\_api](#output\_graphql\_api) | The AppSync GraphQL API. |
+| <a name="output_machine_auth"></a> [machine\_auth](#output\_machine\_auth) | Client for the client\_credentials flow, when enable\_machine\_auth is true. |
+| <a name="output_notification_topic_arn"></a> [notification\_topic\_arn](#output\_notification\_topic\_arn) | SNS topic TEAM publishes request notifications to. |
+| <a name="output_saml_application"></a> [saml\_application](#output\_saml\_application) | Values for the IAM Identity Center SAML application that fronts TEAM. Map the Subject to ${user:subject} (format persistent) and add an attribute Email = ${user:email} (format basic). |
+| <a name="output_table_names"></a> [table\_names](#output\_table\_names) | DynamoDB table names by model. |
+| <a name="output_user_pool_id"></a> [user\_pool\_id](#output\_user\_pool\_id) | ID of the Cognito user pool. |
+<!-- END_TF_DOCS -->
+
+## 🔄 Following upstream
+
+Everything copied or generated from upstream is refreshed by two scripts, so a new TEAM release is
+a rerun and a diff:
 
 ```sh
 git -C upstream fetch --tags && git -C upstream checkout <tag>
-tools/sync-upstream.sh upstream     # sources, state machines, API artifacts, UPSTREAM
-tools/build-lambdas.py              # add --lock to refresh dependency pins
+tools/sync-upstream.sh upstream   # Lambda sources, state machines, the compiled API, UPSTREAM
+tools/build-lambdas.py            # the zips in lambda/dist; --lock refreshes the dependency pins
 terraform init -backend=false && terraform test
 ```
 
-Then compare upstream's `amplify/backend/function/*/*-cloudformation-template.json`
-with `lambda.tf` for new functions, environment variables or permissions, and
-`amplify/backend/custom` with the matching `.tf` files. That part is manual.
+| Folder | What it holds | Written by |
+|---|---|---|
+| `lambda/src/` | The 21 function sources | `tools/sync-upstream.sh` |
+| `lambda/dist/` | One zip per function, with its dependencies | `tools/build-lambdas.py` |
+| `stepfunctions/` | The 5 state machine definitions | `tools/sync-upstream.sh` |
+| `appsync/` | The compiled schema, the mapping templates and the manifest | `tools/sync-upstream.sh`, through `tools/appsync-compile` |
+| `tools/lambda-deps/` | Exact versions of every Python and npm dependency | `tools/build-lambdas.py --lock` |
 
-`lambda/dist/*.zip` are committed so that an apply needs neither pip nor npm.
-They are reproducible: rebuilding without source or pin changes leaves git clean.
+The zips are committed so that an apply needs neither pip nor npm, and they're reproducible:
+rebuilding without a source or pin change gives the same bytes. The scripts don't read upstream's
+CloudFormation templates for you, though. After a sync, compare
+`amplify/backend/function/*/*-cloudformation-template.json` with `lambda.tf` for new functions,
+environment variables and permissions, and `amplify/backend/custom` with the matching `.tf` files.
 
-## Tests
+## 🧪 What CI checks
+
+The pipeline in `.github/workflows/pipeline.yml` runs on every push to `main` and every pull request
+to `main`, with Terraform 1.17.3:
+
+| Job | Runs |
+|---|---|
+| Format check | `terraform fmt -check -recursive -diff` |
+| Validate, three times | `init -backend=false -upgrade` and `validate` in the root, in `modules/delegated-admin` and in `examples/basic` |
+| Test | `terraform test`, which applies the whole module against a mocked AWS provider in three configurations |
+| Release | On a pull request, says what the merge releases; on `main`, tags and releases it |
+
+A second workflow, `.github/workflows/markdown-lint.yml`, lints every Markdown file with the shared
+rules in [github-reusable-workflows](https://github.com/agusgonzaleznic/github-reusable-workflows).
+
+The tests need no credentials and create nothing. They catch a broken reference, a missing manifest
+entry, a placeholder left in a mapping template or a resolver that names the wrong role. They can't
+catch a wrong permission or a request AWS would reject, because no request reaches AWS. No job
+rebuilds the Lambda zips or the API artifacts to compare them with what's committed.
+
+As of 17 December 2026 neither workflow has run on GitHub yet. The same commands pass on my machine
+with Terraform 1.17.3 and AWS provider 6.75.0.
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome on
+[GitHub](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team). A report from a
+real apply is the most useful thing you can send right now. Please install the pre-commit hooks
+right after cloning:
 
 ```sh
-terraform init -backend=false
-terraform test
+pre-commit install
 ```
 
-The tests apply the module against a mocked AWS provider. They need no
-credentials and create nothing.
+The hooks in `.pre-commit-config.yaml` run `terraform fmt`, `tflint`, `terraform validate`, Trivy,
+Checkov and `terraform-docs`, plus general checks (merge conflicts, trailing whitespace, JSON and
+YAML syntax, AWS credentials and private keys). They call those tools, so install them and
+[pre-commit](https://pre-commit.com/) first. The formatting hooks skip the folders that hold
+upstream's files, which stay byte for byte as upstream has them. The hooks also refuse a commit on
+`main`, so work on a branch. To run every check on your branch:
+
+```sh
+pre-commit run --all-files
+```
+
+As of 17 December 2026 two hooks still fail on a clean checkout. Trivy reports 5 findings and
+Checkov 21, and I haven't silenced them. They're hardening that upstream doesn't do and this module
+doesn't add yet: customer managed keys for the SNS topic, the tables and the Lambda log groups,
+tracing, dead-letter queues, concurrency limits and code signing for the functions, log retention
+of a year, and the wildcard IAM statements listed [above](#-where-it-differs-from-upstream). The
+other hooks pass with Terraform 1.17.3 on the path.
+
+A change to `lambda/src`, `stepfunctions` or `appsync` belongs upstream, not here: the next sync
+would overwrite it.
+
+## 🔁 How a release happens
+
+The merge of a pull request is the release. Nobody pushes a tag by hand.
+
+```mermaid
+flowchart TD
+    A["Open a pull request"] --> B{"Does it change the module's .tf files,<br/>the vendored folders, modules/, examples/,<br/>tools/, README.md, LICENSE or release.yml?"}
+    B -->|no| C["Merge: nothing is released"]
+    B -->|yes| D["Merge to main"]
+    D --> E["Format check, validation and tests pass on main"]
+    E --> F["The Release job tags the next minor version,<br/>or the next major one with the label breaking"]
+    F --> G["release.yml publishes the GitHub release"]
+    G --> H["The Terraform Registry reads the tag<br/>through the repository webhook"]
+
+    classDef default fill:#FFFFFF,stroke:#89909F,color:#1A1D23
+    classDef decide fill:#E9EAED,stroke:#555D6D,color:#1A1D23
+    classDef outcome fill:#FFFFFF,stroke:#DE3412,stroke-width:2px,color:#1A1D23
+    class B decide
+    class H outcome
+```
+
+- Every pull request gets the check `Release / Check the version`, which says what its merge
+  releases. The registry shows this README, so a change to it is released too.
+- The version comes from the newest tag. With no tag yet, the first one is `v1.0.0`.
+- A new upstream release that changes inputs, outputs or resource names gets the label `breaking`.
+- The release notes list the pull requests merged since the previous tag.
+
+## 💛 Support this project
+
+The module is free and stays free. If it saved you an afternoon, there are two easy ways to say
+thanks: star the repo, or send a coffee. Ko-fi is a one-off, and GitHub Sponsors can be monthly or
+one-time, with a custom amount.
+
+<div align="center">
+<br>
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-one--off-555D6D?style=for-the-badge&labelColor=1A1D23&logo=kofi&logoColor=FAFAFA)](https://ko-fi.com/agusgonzaleznic)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-monthly-555D6D?style=for-the-badge&labelColor=1A1D23&logo=githubsponsors&logoColor=FAFAFA)](https://github.com/sponsors/agusgonzaleznic)
+<br>
+[![website](https://img.shields.io/badge/website-agusgonzaleznic.com-555D6D?style=for-the-badge&labelColor=1A1D23)](https://agusgonzaleznic.com)
+[![GitHub](https://img.shields.io/badge/GitHub-agusgonzaleznic-555D6D?style=for-the-badge&labelColor=1A1D23&logo=github&logoColor=FAFAFA)](https://github.com/agusgonzaleznic)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-agusgonzaleznic-555D6D?style=for-the-badge&labelColor=1A1D23)](https://www.linkedin.com/in/agusgonzaleznic)
+
+<br>
+
+<sub>Built in Berlin by <b>Agustin Gonzalez Nicolini</b>. I work on engineering leadership and write
+about it at <a href="https://agusgonzaleznic.com">agusgonzaleznic.com</a>.</sub>
+
+</div>
+
+---
+
+## 📄 Licence
+
+Apache License 2.0. See [`LICENSE`](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/LICENSE).
+
+The Lambda sources, the state machine definitions and the GraphQL schema come from
+[aws-samples/iam-identity-center-team](https://github.com/aws-samples/iam-identity-center-team),
+which Amazon publishes under MIT No Attribution. [`NOTICE`](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/NOTICE)
+lists which folders they are. TEAM is an AWS sample, and this module isn't affiliated with AWS.

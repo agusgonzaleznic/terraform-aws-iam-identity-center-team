@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">
+  <title id="t">A clock with a third of its rim marked, the emblem of the TEAM module: access that ends on time</title>
+  <rect width="256" height="256" rx="56" fill="#1A1D23"/>
+  <g fill="none" stroke="#FAFAFA" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="128" cy="128" r="70"/>
+    <path d="M128 88 V128 L156 144"/>
+  </g>
+  <path d="M128 58 A70 70 0 0 1 188.6 163" fill="none" stroke="#DE3412" stroke-width="10" stroke-linecap="round"/>
+</svg>

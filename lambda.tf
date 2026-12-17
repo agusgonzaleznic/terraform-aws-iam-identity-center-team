@@ -7,7 +7,8 @@
 # retention period.
 
 locals {
-  pre_token_generation = "team06dbb7fcPreTokenGeneration"
+  # The folder name upstream gives this function. Not a secret.
+  pre_token_generation = "team06dbb7fcPreTokenGeneration" # checkov:skip=CKV_SECRET_6:an upstream folder name
 
   # api_access lists the GraphQL root types a function may call with IAM auth.
   lambda_functions = {

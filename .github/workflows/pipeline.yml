@@ -1,0 +1,165 @@
+# Checks the format, validates the module, its submodule and its example, and runs the module's
+# tests against a mocked AWS provider, on every pull request and every push to main. Nothing here
+# has AWS credentials and nothing is created in an AWS account.
+#
+# The merge is the release. On a pull request, "Release / Check the version" says which version the
+# merge releases. On main, once the checks pass, the Release job tags the next version when what
+# ships changed since the newest tag, and starts release.yml on the tag, which publishes the GitHub
+# release. The Terraform Registry reads the tag through the repository webhook. Nobody pushes a tag
+# by hand.
+
+name: Terraform
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A pull request cancels its older runs. Runs on main never cancel a running one: it may be tagging a
+# version and waiting for its release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The version in mise.toml. Bumped automatically by Renovate/Dependabot.
+  TERRAFORM_VERSION: "1.17.3"
+
+jobs:
+  check-format:
+    name: Format check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Format check
+        run: terraform fmt -check -recursive -diff
+
+  validations:
+    name: validate · ${{ matrix.dir }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ['.', 'modules/delegated-admin', 'examples/basic']
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init -backend=false -input=false -upgrade
+        working-directory: ${{ matrix.dir }}
+
+      - name: Validate
+        run: terraform validate
+        working-directory: ${{ matrix.dir }}
+
+  tests:
+    name: test (mocked provider)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init -backend=false -input=false -upgrade
+
+      - name: Test
+        run: terraform test
+
+  # The version comes from the tags: the next minor version, or the next major one when a merged pull
+  # request has the label "breaking". The registry shows README.md, so it ships too.
+  check-version:
+    name: Release
+    if: github.event_name == 'pull_request'
+    uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@955e71439324eece3f638134149ab208cb4a9b5d # v1.15.0
+    permissions:
+      contents: read
+    with:
+      version-from-tags: true
+      release-paths: |
+        appsync.tf
+        cloudtrail.tf
+        cognito.tf
+        dynamodb.tf
+        hosting.tf
+        lambda.tf
+        main.tf
+        outputs.tf
+        sns.tf
+        stepfunctions.tf
+        variables.tf
+        versions.tf
+        appsync/
+        lambda/
+        stepfunctions/
+        modules/
+        examples/
+        tools/
+        README.md
+        LICENSE
+        NOTICE
+        UPSTREAM
+        .github/workflows/release.yml
+
+  # Tags the next version on the merge when what ships changed, then runs release.yml on the tag and
+  # waits for it. A release that fails turns this run red.
+  release:
+    name: Release
+    if: github.event_name == 'push'
+    needs: [check-format, validations, tests]
+    uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@955e71439324eece3f638134149ab208cb4a9b5d # v1.15.0
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    with:
+      version-from-tags: true
+      release-paths: |
+        appsync.tf
+        cloudtrail.tf
+        cognito.tf
+        dynamodb.tf
+        hosting.tf
+        lambda.tf
+        main.tf
+        outputs.tf
+        sns.tf
+        stepfunctions.tf
+        variables.tf
+        versions.tf
+        appsync/
+        lambda/
+        stepfunctions/
+        modules/
+        examples/
+        tools/
+        README.md
+        LICENSE
+        NOTICE
+        UPSTREAM
+        .github/workflows/release.yml

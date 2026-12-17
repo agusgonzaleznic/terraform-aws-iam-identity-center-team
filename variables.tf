@@ -37,7 +37,7 @@ variable "custom_domain" {
 }
 
 variable "cognito_domain_prefix" {
-  description = "Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses <name>-<account id>."
+  description = "Prefix of the Cognito hosted UI domain. Must be unique in the Region. Null uses the value of name, a hyphen and the account ID."
   type        = string
   default     = null
 }
