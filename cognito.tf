@@ -170,8 +170,12 @@ resource "aws_cognito_identity_pool" "this" {
   tags = local.tags
 }
 
+locals {
+  identity_pool_roles = { auth = "authenticated", unauth = "unauthenticated" }
+}
+
 data "aws_iam_policy_document" "identity_pool_assume" {
-  for_each = { auth = "authenticated", unauth = "unauthenticated" }
+  for_each = local.identity_pool_roles
 
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -196,10 +200,10 @@ data "aws_iam_policy_document" "identity_pool_assume" {
 }
 
 resource "aws_iam_role" "identity_pool" {
-  for_each = data.aws_iam_policy_document.identity_pool_assume
+  for_each = local.identity_pool_roles
 
   name               = "${var.name}-identity-pool-${each.key}"
-  assume_role_policy = each.value.json
+  assume_role_policy = data.aws_iam_policy_document.identity_pool_assume[each.key].json
   tags               = local.tags
 }
 

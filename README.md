@@ -6,7 +6,7 @@
 
 ### Temporary elevated access for IAM Identity Center, as plain Terraform.
 
-**A Terraform module that deploys [TEAM](https://aws-samples.github.io/iam-identity-center-team/),
+**A Terraform and OpenTofu module that deploys [TEAM](https://aws-samples.github.io/iam-identity-center-team/),
 AWS's open-source approval workflow for time-bound access to AWS accounts.** Upstream ships it as an
 Amplify project that builds itself inside your account with an administrator role. This module
 creates the same backend as ordinary resources you can read, plan and review.
@@ -16,7 +16,8 @@ creates the same backend as ordinary resources you can read, plan and review.
 [![registry](https://img.shields.io/badge/registry-agusgonzaleznic%2Fiam--identity--center--team%2Faws-555D6D?style=for-the-badge&labelColor=1A1D23&logo=terraform&logoColor=FAFAFA)](https://registry.terraform.io/modules/agusgonzaleznic/iam-identity-center-team/aws)
 [![release](https://img.shields.io/github/v/release/agusgonzaleznic/terraform-aws-iam-identity-center-team?style=for-the-badge&labelColor=1A1D23&color=555D6D&logo=github&logoColor=FAFAFA)](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/releases)
 <br>
-![terraform](https://img.shields.io/badge/Terraform-%3E%3D_1.17-555D6D?style=for-the-badge&labelColor=1A1D23&logo=terraform&logoColor=FAFAFA)
+![terraform](https://img.shields.io/badge/Terraform-%3E%3D_1.8-555D6D?style=for-the-badge&labelColor=1A1D23&logo=terraform&logoColor=FAFAFA)
+![opentofu](https://img.shields.io/badge/OpenTofu-%3E%3D_1.8-555D6D?style=for-the-badge&labelColor=1A1D23&logo=opentofu&logoColor=FAFAFA)
 ![aws provider](https://img.shields.io/badge/AWS_provider-%3E%3D_6.75-555D6D?style=for-the-badge&labelColor=1A1D23)
 ![upstream](https://img.shields.io/badge/TEAM-v1.5.2-555D6D?style=for-the-badge&labelColor=1A1D23)
 <br>
@@ -34,8 +35,8 @@ creates the same backend as ordinary resources you can read, plan and review.
 ## 🚦 Status
 
 **As of 17 December 2026 I have not applied this module to an AWS account, and no version is
-released.** It passes `terraform validate` and its tests against a mocked AWS provider, and the web
-app builds against its outputs. That shows the module is wired correctly. It doesn't show that TEAM
+released.** It passes `validate` and its tests against a mocked AWS provider, with Terraform and
+with OpenTofu, and the web app builds against its outputs. That shows the module is wired correctly. It doesn't show that TEAM
 works once deployed. Treat your first apply as a test, in an organization or account you can afford
 to break, and tell me what you find.
 
@@ -57,8 +58,9 @@ definitions and the GraphQL schema are upstream's, unmodified, taken from releas
 [`UPSTREAM`](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/UPSTREAM)
 records the exact commit.
 
-It needs Terraform 1.17 or newer. OpenTofu numbers its releases differently and refuses that
-constraint, so as of 17 December 2026 the module is Terraform only.
+It works with both [Terraform](https://www.terraform.io/) and [OpenTofu](https://opentofu.org/),
+from version 1.8 of either. On 17 December 2026 I ran the checks on the oldest and the newest
+release of each: Terraform 1.8.5 and 1.17.3, OpenTofu 1.8.9 and 1.13.11.
 
 ## ⚡ Quick start
 
@@ -85,7 +87,8 @@ Three inputs are required: the URL of your IAM Identity Center access portal, an
 of the two Identity Center groups whose members administer and audit TEAM. Everything else has a
 default, listed in the [reference](#-reference).
 
-Until the first release, use the Git source with a commit instead of `source` and `version`:
+Until the first release, and with OpenTofu if its registry doesn't list the module, use the Git
+source with a commit or a release tag and drop the `version` line:
 
 ```hcl
   source = "git::https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team.git?ref=<commit>"
@@ -131,10 +134,11 @@ flowchart TD
 |---|---|---|
 | Sign-in | `cognito.tf` | A user pool with a hosted UI domain, a web client, the `Admin` and `Auditors` groups, an identity pool with two empty roles, and a SAML provider once `saml_metadata_url` is set |
 | API | `appsync.tf` | One AppSync GraphQL API with 20 data sources, 100 pipeline functions and 66 resolvers, its log group and two IAM roles |
-| Data | `dynamodb.tf` | 6 tables, on demand, encrypted, with streams, point-in-time recovery and deletion protection |
-| Functions | `lambda.tf` | 21 Lambda functions on arm64 (18 Python 3.13, 3 Node.js 22), each with its own role and log group, and two stream triggers |
-| Workflows | `stepfunctions.tf` | 5 state machines with a role each, and a log group encrypted with its own KMS key |
-| Notifications | `sns.tf` | One SNS topic, encrypted with the AWS managed key |
+| Encryption | `kms.tf` | One customer managed KMS key, with rotation, for the tables, the topic, the queue, the function settings and every log group |
+| Data | `dynamodb.tf` | 6 tables, on demand, with streams, point-in-time recovery and deletion protection |
+| Functions | `lambda.tf` | 21 Lambda functions on arm64 (18 Python 3.13, 3 Node.js 22), each with its own role and log group, tracing and a shared dead-letter queue, and two stream triggers |
+| Workflows | `stepfunctions.tf` | 5 state machines with a role each, and their log group |
+| Notifications | `sns.tf` | One SNS topic |
 | Audit | `cloudtrail.tf` | One CloudTrail Lake event data store for management events, unless you pass an existing one |
 | Web app | `hosting.tf` | An Amplify Hosting app and its `main` branch, with upstream's rewrites and security headers |
 | Management account | `modules/delegated-admin` | A separate small module: the three delegated administrator registrations TEAM needs |
@@ -215,7 +219,9 @@ On purpose:
 | Self sign-up in Cognito | Open | Off. Only people arriving from Identity Center, or created by an administrator, get an account |
 | Lambda permissions on tables | Wildcards such as `table/Settings-*` | The ARN of each table the function uses |
 | Pre token generation function | May call the API and gets its ID and URL | Gets neither. Its code uses neither, and the user pool and the API would otherwise depend on each other |
-| Log groups | Created by the services, kept for ever | Created here, kept for `log_retention_in_days` (90 by default). The state machines keep upstream's 14 days |
+| Encryption at rest | AWS owned and AWS managed keys; the function log groups aren't encrypted with a key | One customer managed key for everything. Its policy lets a principal of the account use it only through DynamoDB, SNS, SQS, Lambda and CloudWatch Logs |
+| Log groups | Created by the services, kept for ever. The state machines' group keeps 14 days | Created here, kept for `log_retention_in_days` (365 by default) |
+| Lambda functions | No tracing, no dead-letter queue | X-Ray tracing on, and one encrypted SQS queue for asynchronous invocations that fail every retry |
 | Deletion protection | Off | On for the tables and the user pool (`deletion_protection`) |
 | `Query.updateRequestData` | Wired to a function `teamupdateRequest` that isn't in upstream's repository | No resolver |
 | Resource names | Generated by Amplify | `<name>-...`, with `name` defaulting to `team` |
@@ -238,8 +244,9 @@ from mine.
 
 ## 🧱 What it doesn't do
 
-- **It hasn't run in a real account.** See [status](#-status).
-- **No OpenTofu.** The Terraform version floor rules it out.
+- **It hasn't run in a real account.** See [status](#-status). The customer managed key is the
+  part I'd watch first: a table, a stream, a topic or a log group that can't use the key fails only
+  when AWS is asked.
 - **No Identity Center application.** Step 3 above is by hand, because the API doesn't offer it.
 - **No frontend in the plan.** Terraform creates the hosting. A script uploads the app.
 - **No custom domain association.** `custom_domain` sets the sign-in redirect URLs to your host
@@ -262,7 +269,7 @@ module's `.tf` files. I don't edit it by hand.
 
 | Name | Version |
 | ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.8 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.75 |
 
 ## Providers
@@ -308,8 +315,8 @@ No modules.
 | [aws_iam_role_policy.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
-| [aws_kms_alias.sfn_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
-| [aws_kms_key.sfn_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
+| [aws_kms_alias.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
+| [aws_kms_key.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
 | [aws_lambda_event_source_mapping.get_logs_sessions](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_event_source_mapping) | resource |
 | [aws_lambda_event_source_mapping.router_requests](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_event_source_mapping) | resource |
 | [aws_lambda_function.pre_token_generation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
@@ -317,16 +324,17 @@ No modules.
 | [aws_lambda_permission.cognito_pre_token_generation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
 | [aws_sfn_state_machine.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sfn_state_machine) | resource |
 | [aws_sns_topic.notifications](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sns_topic) | resource |
+| [aws_sqs_queue.lambda_dead_letters](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/sqs_queue) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.appsync_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.appsync_data_sources](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.identity_pool_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lambda_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.sfn_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
-| [aws_iam_policy_document.sfn_logs_key](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 | [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 
@@ -343,7 +351,7 @@ No modules.
 | <a name="input_deletion_protection"></a> [deletion\_protection](#input\_deletion\_protection) | Protect the DynamoDB tables and the Cognito user pool from deletion. | `bool` | `true` | no |
 | <a name="input_enable_machine_auth"></a> [enable\_machine\_auth](#input\_enable\_machine\_auth) | Create the Cognito resource server and client\_credentials app client that upstream's api-machine-auth.sh creates, for managing TEAM policies from automation. | `bool` | `false` | no |
 | <a name="input_idc_login_url"></a> [idc\_login\_url](#input\_idc\_login\_url) | IAM Identity Center access portal URL, for example https://d-1234567890.awsapps.com/start. Shown in the app and used in notifications. | `string` | n/a | yes |
-| <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | Retention of the Lambda and AppSync log groups. The Step Functions log group keeps upstream's 14 days. | `number` | `90` | no |
+| <a name="input_log_retention_in_days"></a> [log\_retention\_in\_days](#input\_log\_retention\_in\_days) | Retention of the Lambda, AppSync and Step Functions log groups. | `number` | `365` | no |
 | <a name="input_name"></a> [name](#input\_name) | Prefix for every resource name. Change it to run more than one copy in an account and Region. | `string` | `"team"` | no |
 | <a name="input_ou_cache_ttl"></a> [ou\_cache\_ttl](#input\_ou\_cache\_ttl) | Seconds the list of accounts in an OU is cached. | `number` | `604800` | no |
 | <a name="input_point_in_time_recovery"></a> [point\_in\_time\_recovery](#input\_point\_in\_time\_recovery) | Enable point-in-time recovery on the DynamoDB tables. | `bool` | `true` | no |
@@ -396,25 +404,27 @@ environment variables and permissions, and `amplify/backend/custom` with the mat
 ## 🧪 What CI checks
 
 The pipeline in `.github/workflows/pipeline.yml` runs on every push to `main` and every pull request
-to `main`, with Terraform 1.17.3:
+to `main`, with Terraform 1.17.3 and OpenTofu 1.13.11:
 
 | Job | Runs |
 |---|---|
 | Format check | `terraform fmt -check -recursive -diff` |
-| Validate, three times | `init -backend=false -upgrade` and `validate` in the root, in `modules/delegated-admin` and in `examples/basic` |
-| Test | `terraform test`, which applies the whole module against a mocked AWS provider in three configurations |
+| Validate, for each tool (6 jobs) | `init -backend=false -upgrade` and `validate` in the root, in `modules/delegated-admin` and in `examples/basic` |
+| Test, for each tool (2 jobs) | `terraform test` or `tofu test`, which applies the whole module against a mocked AWS provider in four configurations |
 | Release | On a pull request, says what the merge releases; on `main`, tags and releases it |
 
 A second workflow, `.github/workflows/markdown-lint.yml`, lints every Markdown file with the shared
 rules in [github-reusable-workflows](https://github.com/agusgonzaleznic/github-reusable-workflows).
 
 The tests need no credentials and create nothing. They catch a broken reference, a missing manifest
-entry, a placeholder left in a mapping template or a resolver that names the wrong role. They can't
+entry, a placeholder left in a mapping template, a resolver that names the wrong role or a resource
+left without the module's key. They can't
 catch a wrong permission or a request AWS would reject, because no request reaches AWS. No job
 rebuilds the Lambda zips or the API artifacts to compare them with what's committed.
 
-As of 17 December 2026 neither workflow has run on GitHub yet. The same commands pass on my machine
-with Terraform 1.17.3 and AWS provider 6.75.0.
+The module declares `>= 1.8` for both tools, and CI runs only the newest of each. As of 17 December
+2026 neither workflow has run on GitHub yet. The same commands pass on my machine with AWS provider
+6.75.0 on Terraform 1.8.5 and 1.17.3 and on OpenTofu 1.8.9 and 1.13.11.
 
 ## 🤝 Contributing
 
@@ -438,12 +448,22 @@ upstream's files, which stay byte for byte as upstream has them. The hooks also 
 pre-commit run --all-files
 ```
 
-As of 17 December 2026 two hooks still fail on a clean checkout. Trivy reports 5 findings and
-Checkov 21, and I haven't silenced them. They're hardening that upstream doesn't do and this module
-doesn't add yet: customer managed keys for the SNS topic, the tables and the Lambda log groups,
-tracing, dead-letter queues, concurrency limits and code signing for the functions, log retention
-of a year, and the wildcard IAM statements listed [above](#-where-it-differs-from-upstream). The
-other hooks pass with Terraform 1.17.3 on the path.
+To run the hooks against OpenTofu instead of Terraform, export `PCT_TFPATH=$(command -v tofu)`.
+
+As of 17 December 2026 every hook passes, Trivy and Checkov included. Seven Checkov checks are
+switched off in the code, each with its reason next to it:
+
+| Check | Where | Why it's off |
+|---|---|---|
+| `CKV_AWS_115`, a concurrency limit for each function | `lambda.tf` | Reserving concurrency for 21 functions can exceed a new account's quota and would throttle sign-in |
+| `CKV_AWS_117`, functions inside a VPC | `lambda.tf` | The functions only call AWS APIs. A VPC would add NAT or endpoints and protect nothing |
+| `CKV_AWS_272`, code signing | `lambda.tf` | It needs a signing profile and signed zips, which you would have to own |
+| `CKV_AWS_109`, `CKV_AWS_111` and `CKV_AWS_356`, wildcard resources | `kms.tf` | The document is the key's own policy, where the only resource is the key |
+| `CKV_SECRET_6`, a high-entropy string | `lambda.tf` | It's `team06dbb7fcPreTokenGeneration`, the folder name upstream gives a function |
+
+Neither scanner reported the wildcard IAM statements listed
+[above](#-where-it-differs-from-upstream), which `lambda.tf` and `stepfunctions.tf` build from
+lists. A pass says nothing about them.
 
 A change to `lambda/src`, `stepfunctions` or `appsync` belongs upstream, not here: the next sync
 would overwrite it.

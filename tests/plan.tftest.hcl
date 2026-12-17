@@ -82,6 +82,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_sqs_queue" {
+    defaults = {
+      arn = "arn:aws:sqs:eu-central-1:111122223333:mock"
+    }
+  }
+
   mock_resource "aws_sns_topic" {
     defaults = {
       arn = "arn:aws:sns:eu-central-1:111122223333:mock"
@@ -153,6 +159,33 @@ run "first_apply_without_saml" {
   assert {
     condition     = alltrue([for t in values(local.appsync_templates) : !can(regex("__[A-Z_]+__", t))])
     error_message = "A mapping template still contains an unreplaced placeholder."
+  }
+}
+
+run "everything_at_rest_uses_the_module_key" {
+  command = apply
+
+  assert {
+    condition     = alltrue([for t in aws_dynamodb_table.this : t.server_side_encryption[0].kms_key_arn == aws_kms_key.this.arn])
+    error_message = "Every table must be encrypted with the module's key."
+  }
+
+  assert {
+    condition = alltrue(concat(
+      [for g in aws_cloudwatch_log_group.lambda : g.kms_key_id == aws_kms_key.this.arn],
+      [aws_cloudwatch_log_group.appsync.kms_key_id == aws_kms_key.this.arn, aws_cloudwatch_log_group.sfn.kms_key_id == aws_kms_key.this.arn],
+    ))
+    error_message = "Every log group must be encrypted with the module's key."
+  }
+
+  assert {
+    condition     = alltrue([for f in aws_lambda_function.this : f.kms_key_arn == aws_kms_key.this.arn && f.tracing_config[0].mode == "Active" && f.dead_letter_config[0].target_arn == aws_sqs_queue.lambda_dead_letters.arn])
+    error_message = "Every function must have encrypted settings, tracing and the dead-letter queue."
+  }
+
+  assert {
+    condition     = aws_sns_topic.notifications.kms_master_key_id == aws_kms_key.this.arn && aws_sqs_queue.lambda_dead_letters.kms_master_key_id == aws_kms_key.this.arn
+    error_message = "The topic and the dead-letter queue must be encrypted with the module's key."
   }
 }
 

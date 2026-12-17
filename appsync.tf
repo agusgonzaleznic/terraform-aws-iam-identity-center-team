@@ -74,6 +74,7 @@ resource "aws_appsync_graphql_api" "this" {
 # is created after the API. AppSync writes nothing before the first request.
 resource "aws_cloudwatch_log_group" "appsync" {
   name              = "/aws/appsync/apis/${aws_appsync_graphql_api.this.id}"
+  kms_key_id        = aws_kms_key.this.arn
   retention_in_days = var.log_retention_in_days
   tags              = local.tags
 }

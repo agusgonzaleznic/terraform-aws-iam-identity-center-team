@@ -8,7 +8,7 @@
 # because that list belongs to whatever manages the organization itself.
 
 terraform {
-  required_version = ">= 1.17"
+  required_version = ">= 1.8"
 
   required_providers {
     aws = {

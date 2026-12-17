@@ -1,6 +1,6 @@
 # Checks the format, validates the module, its submodule and its example, and runs the module's
-# tests against a mocked AWS provider, on every pull request and every push to main. Nothing here
-# has AWS credentials and nothing is created in an AWS account.
+# tests against a mocked AWS provider, with Terraform and with OpenTofu, on every pull request and
+# every push to main. Nothing here has AWS credentials and nothing is created in an AWS account.
 #
 # The merge is the release. On a pull request, "Release / Check the version" says which version the
 # merge releases. On main, once the checks pass, the Release job tags the next version when what
@@ -8,7 +8,7 @@
 # release. The Terraform Registry reads the tag through the repository webhook. Nobody pushes a tag
 # by hand.
 
-name: Terraform
+name: Terraform / OpenTofu
 
 on:
   push:
@@ -27,8 +27,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # The version in mise.toml. Bumped automatically by Renovate/Dependabot.
+  # The versions in mise.toml. Bumped automatically by Renovate/Dependabot.
   TERRAFORM_VERSION: "1.17.3"
+  TOFU_VERSION: "1.13.11"
 
 jobs:
   check-format:
@@ -44,52 +45,73 @@ jobs:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
 
-      - name: Format check
+      - name: Format check (canonical across Terraform & OpenTofu)
         run: terraform fmt -check -recursive -diff
 
   validations:
-    name: validate · ${{ matrix.dir }}
+    name: ${{ matrix.tool }} · validate · ${{ matrix.dir }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        tool: [terraform, tofu]
         dir: ['.', 'modules/delegated-admin', 'examples/basic']
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Terraform
+        if: matrix.tool == 'terraform'
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
 
+      - name: Setup OpenTofu
+        if: matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
       - name: Init
-        run: terraform init -backend=false -input=false -upgrade
+        run: ${{ matrix.tool }} init -backend=false -input=false -upgrade
         working-directory: ${{ matrix.dir }}
 
       - name: Validate
-        run: terraform validate
+        run: ${{ matrix.tool }} validate
         working-directory: ${{ matrix.dir }}
 
   tests:
-    name: test (mocked provider)
+    name: ${{ matrix.tool }} · test (mocked provider)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [terraform, tofu]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Terraform
+        if: matrix.tool == 'terraform'
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
 
+      - name: Setup OpenTofu
+        if: matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
       - name: Init
-        run: terraform init -backend=false -input=false -upgrade
+        run: ${{ matrix.tool }} init -backend=false -input=false -upgrade
 
       - name: Test
-        run: terraform test
+        run: ${{ matrix.tool }} test
 
   # The version comes from the tags: the next minor version, or the next major one when a merged pull
   # request has the label "breaking". The registry shows README.md, so it ships too.

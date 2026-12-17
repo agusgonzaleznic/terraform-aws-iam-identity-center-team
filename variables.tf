@@ -96,9 +96,9 @@ variable "deletion_protection" {
 }
 
 variable "log_retention_in_days" {
-  description = "Retention of the Lambda and AppSync log groups. The Step Functions log group keeps upstream's 14 days."
+  description = "Retention of the Lambda, AppSync and Step Functions log groups."
   type        = number
-  default     = 90
+  default     = 365
 }
 
 variable "tags" {

@@ -4,7 +4,8 @@
 # Settings follow each function's upstream CloudFormation template. Two things
 # differ on purpose: IAM statements name the exact tables instead of upstream's
 # "table/Settings-*" style wildcards, and each function gets a log group with a
-# retention period.
+# retention period. On top of upstream, the functions get tracing, a dead-letter
+# queue and environment variables encrypted with the module's key.
 
 locals {
   # The folder name upstream gives this function. Not a secret.
@@ -196,10 +197,20 @@ locals {
   }
 }
 
+# Events of asynchronous invocations that failed every retry. Three functions
+# start another one that way (OUs, permission sets, entitlements).
+resource "aws_sqs_queue" "lambda_dead_letters" {
+  name                      = "${var.name}-lambda-dead-letters"
+  kms_master_key_id         = aws_kms_key.this.arn
+  message_retention_seconds = 1209600
+  tags                      = local.tags
+}
+
 resource "aws_cloudwatch_log_group" "lambda" {
   for_each = local.lambda_names
 
   name              = "/aws/lambda/${each.value}"
+  kms_key_id        = aws_kms_key.this.arn
   retention_in_days = var.log_retention_in_days
   tags              = local.tags
 }
@@ -232,6 +243,18 @@ data "aws_iam_policy_document" "lambda" {
     resources = ["${aws_cloudwatch_log_group.lambda[each.key].arn}:*"]
   }
 
+  statement {
+    sid       = "Tracing"
+    actions   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "DeadLetters"
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.lambda_dead_letters.arn]
+  }
+
   dynamic "statement" {
     for_each = length(each.value.api_access) > 0 ? [each.value.api_access] : []
     content {
@@ -261,6 +284,10 @@ resource "aws_iam_role_policy" "lambda" {
 resource "aws_lambda_function" "this" {
   for_each = { for k, v in local.lambda_functions : k => v if k != local.pre_token_generation }
 
+  #checkov:skip=CKV_AWS_115:Reserving concurrency for 21 functions can exceed a new account's quota and would throttle sign-in.
+  #checkov:skip=CKV_AWS_117:The functions only call AWS APIs. A VPC would add NAT or endpoints and protect nothing.
+  #checkov:skip=CKV_AWS_272:Code signing needs a signing profile and signed zips, which the caller would have to own.
+
   function_name    = local.lambda_names[each.key]
   role             = aws_iam_role.lambda[each.key].arn
   runtime          = each.value.runtime
@@ -269,6 +296,15 @@ resource "aws_lambda_function" "this" {
   architectures    = ["arm64"]
   filename         = "${path.module}/lambda/dist/${each.key}.zip"
   source_code_hash = filebase64sha256("${path.module}/lambda/dist/${each.key}.zip")
+  kms_key_arn      = aws_kms_key.this.arn
+
+  tracing_config {
+    mode = "Active"
+  }
+
+  dead_letter_config {
+    target_arn = aws_sqs_queue.lambda_dead_letters.arn
+  }
 
   environment {
     variables = merge({ ENV = var.name, REGION = local.region }, local.lambda_environment[each.key])
@@ -282,6 +318,10 @@ resource "aws_lambda_function" "this" {
 # Declared apart from the others: the user pool needs this function, and the
 # others need the API, which needs the user pool.
 resource "aws_lambda_function" "pre_token_generation" {
+  #checkov:skip=CKV_AWS_115:Reserving concurrency for 21 functions can exceed a new account's quota and would throttle sign-in.
+  #checkov:skip=CKV_AWS_117:The functions only call AWS APIs. A VPC would add NAT or endpoints and protect nothing.
+  #checkov:skip=CKV_AWS_272:Code signing needs a signing profile and signed zips, which the caller would have to own.
+
   function_name    = local.lambda_names[local.pre_token_generation]
   role             = aws_iam_role.lambda[local.pre_token_generation].arn
   runtime          = local.lambda_functions[local.pre_token_generation].runtime
@@ -290,6 +330,15 @@ resource "aws_lambda_function" "pre_token_generation" {
   architectures    = ["arm64"]
   filename         = "${path.module}/lambda/dist/${local.pre_token_generation}.zip"
   source_code_hash = filebase64sha256("${path.module}/lambda/dist/${local.pre_token_generation}.zip")
+  kms_key_arn      = aws_kms_key.this.arn
+
+  tracing_config {
+    mode = "Active"
+  }
+
+  dead_letter_config {
+    target_arn = aws_sqs_queue.lambda_dead_letters.arn
+  }
 
   environment {
     variables = {

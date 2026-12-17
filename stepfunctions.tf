@@ -58,53 +58,10 @@ locals {
   sfn_arns  = { for k, v in local.sfn_names : k => "arn:${local.partition}:states:${local.region}:${local.account_id}:stateMachine:${v}" }
 }
 
-data "aws_iam_policy_document" "sfn_logs_key" {
-  statement {
-    sid       = "Account"
-    actions   = ["kms:*"]
-    resources = ["*"]
-
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
-    }
-  }
-
-  statement {
-    sid       = "CloudWatchLogs"
-    actions   = ["kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"]
-    resources = ["*"]
-
-    principals {
-      type        = "Service"
-      identifiers = ["logs.${local.region}.amazonaws.com"]
-    }
-
-    condition {
-      test     = "ArnEquals"
-      variable = "kms:EncryptionContext:aws:logs:arn"
-      values   = ["arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${local.sfn_log_group_name}"]
-    }
-  }
-}
-
-resource "aws_kms_key" "sfn_logs" {
-  description             = "${var.name}: Step Functions execution logs"
-  enable_key_rotation     = true
-  deletion_window_in_days = 20
-  policy                  = data.aws_iam_policy_document.sfn_logs_key.json
-  tags                    = local.tags
-}
-
-resource "aws_kms_alias" "sfn_logs" {
-  name          = "alias/${var.name}-sfn-logs"
-  target_key_id = aws_kms_key.sfn_logs.key_id
-}
-
 resource "aws_cloudwatch_log_group" "sfn" {
   name              = local.sfn_log_group_name
-  kms_key_id        = aws_kms_key.sfn_logs.arn
-  retention_in_days = 14
+  kms_key_id        = aws_kms_key.this.arn
+  retention_in_days = var.log_retention_in_days
   tags              = local.tags
 }
 
