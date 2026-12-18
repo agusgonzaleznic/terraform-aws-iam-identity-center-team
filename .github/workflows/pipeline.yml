@@ -175,6 +175,7 @@ jobs:
         cognito.tf
         dynamodb.tf
         hosting.tf
+        kms.tf
         lambda.tf
         main.tf
         outputs.tf
@@ -215,6 +216,7 @@ jobs:
         cognito.tf
         dynamodb.tf
         hosting.tf
+        kms.tf
         lambda.tf
         main.tf
         outputs.tf
