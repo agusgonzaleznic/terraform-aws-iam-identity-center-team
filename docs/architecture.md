@@ -41,7 +41,7 @@ creates that backend directly.
 | Pre token generation | `lambda.tf` | The function the user pool calls before it issues a token. It turns the user's Identity Center group membership into the `Admin` and `Auditors` claims |
 | API | `appsync.tf` | One AppSync GraphQL API with Cognito user pools as default authorization and IAM as an additional one, 20 data sources, 100 pipeline functions, 66 resolvers, a log group and two IAM roles |
 | Data | `dynamodb.tf` | 6 tables (`requests`, `sessions`, `Approvers`, `Eligibility`, `Settings`, `OUAccountsCache`), on demand, with streams where the schema asks for them, point-in-time recovery and deletion protection |
-| Functions | `lambda.tf` | 21 Lambda functions on arm64, 18 on Python 3.13 and 3 on Node.js 22, each with its own role and log group, X-Ray tracing, a shared encrypted dead-letter queue, and two stream triggers |
+| Functions | `lambda.tf` | 21 Lambda functions on arm64, 18 on Python 3.13 and 3 on Node.js 24, each with its own role and log group, X-Ray tracing, a shared encrypted dead-letter queue, and two stream triggers |
 | Workflows | `stepfunctions.tf` | 5 state machines (approval, schedule, grant, revoke, reject), a role each, one log group |
 | Notifications | `sns.tf` | One SNS topic, encrypted with the module's key |
 | Audit | `cloudtrail.tf` | One CloudTrail Lake event data store for management events, unless an existing one is passed in |
