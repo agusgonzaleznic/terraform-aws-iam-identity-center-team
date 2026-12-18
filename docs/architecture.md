@@ -146,12 +146,15 @@ Upstream describes the API with an Amplify (Gen 1) GraphQL schema that uses dire
 are in no file upstream publishes. `tools/appsync-compile/compile.js` runs the same expansion
 offline, without an AWS account and without the Amplify CLI:
 
-- **Transformer versions.** `@aws-amplify/graphql-transformer` 1.8.7 with
-  `@aws-amplify/graphql-transformer-core` 2.11.3 and `aws-cdk-lib` 2.251.0, pinned in
-  `tools/appsync-compile/package.json` and its lock file. The comment in `compile.js` gives the
-  reason: `amplify-category-api`, which Amplify CLI 14.0.0 installs, pins the transformer at 1.8.7.
-  The CLI also pins `aws-cdk-lib` 2.189.1. 2.251.0 is the newest release the transformer compiles
-  with; it writes the same files and has fewer known vulnerabilities.
+- **Transformer versions.** `@aws-amplify/graphql-transformer` 2.5.3 with
+  `@aws-amplify/graphql-transformer-core` 3.6.2 and `aws-cdk-lib` 2.279.0, pinned in
+  `tools/appsync-compile/package.json` and its lock file. The Amplify CLI runs 1.8.7, which
+  compiles with no `aws-cdk-lib` newer than 2.251.0; the comment in `compile.js` and
+  [`design-review.md`](design-review.md#compile-the-schema-offline) give the reason for the move
+  and what it changes in the generated API.
+- **Upstream's web app.** The compile keeps the filter type name `ModelrequestsFilterInput` that
+  the web app declares, and stops unless every operation the web app sends validates against the
+  compiled schema.
 - **Feature flags.** The values of upstream's `amplify/cli.json`, among them
   `useSubUsernameForDefaultIdentityClaim: true` and `secondaryKeyAsGSI: true`. Flags the file does
   not set take the CLI's default for existing projects.
@@ -293,7 +296,7 @@ value the other produces:
 | Decision | Reason |
 |---|---|
 | Native resources instead of CloudFormation and an Amplify build | Upstream's build runs with `AdministratorAccess` and creates resources that are in no file a reviewer can read beforehand. Here every resource is in a plan |
-| Compile the schema offline with transformer 1.8.7 | It is the release the Amplify CLI itself runs. 2.5.3 put upstream's `createRequests` validation at the head of four other mutations' pipelines, which would have rejected them (commit `cb7d319`) |
+| Compile the schema offline with transformer 2.5.3 | 1.8.7, the release the Amplify CLI runs, compiles with no `aws-cdk-lib` free of open advisories. The four broken mutations once blamed on 2.5.3 (commit `cb7d319`) came from a template name collision in `compile.js`, now handled |
 | `__TOKEN__` placeholders and `replace()` | VTL syntax clashes with `templatefile()` |
 | The pre token generation function declared apart from the other 20 | The user pool needs that function, and the others need the API, which needs the user pool. One `for_each` would be a cycle. It also gets neither the API's ID nor its URL, which its code does not use |
 | Floor of 1.8 for Terraform and OpenTofu | The mocked tests use `mock_provider`, which needs Terraform 1.7 and OpenTofu 1.8. The first commit required Terraform 1.17; `be6547b` lowered it |
@@ -312,7 +315,8 @@ What only an apply to a real AWS account can show, and which nobody has observed
 - The KMS key policy and the IAM scoping, in particular the limit to
   `role/aws-reserved/sso.amazonaws.com/*`. LocalStack, as CI runs it, does not enforce IAM or key policies. Both
   may turn out too strict.
-- The run-time effect of the transformer change on a live API.
+- The run-time effect of the transformer change on a live API, and the upgrade from v0.5.0 through
+  the `moved` blocks in `appsync.tf`.
 - CloudTrail Lake: LocalStack does not offer it, so the event data store and its queries have
   never been created or run.
 - Self sign-up being refused: LocalStack accepts a sign-up that AWS would refuse, so only the

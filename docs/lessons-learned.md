@@ -23,18 +23,26 @@ proving in CI that the committed result is what the generation gives. Without th
 out to remove. The "Vendored files match upstream" job is what makes the copy trustworthy, and on
 its first run it found no difference.
 
-## 2. The transformer version is part of the API
+## 2. Find the mechanism before pinning a version
 
-The first build compiled the schema with `@aws-amplify/graphql-transformer` 2.5.3, the newest
-release at hand. The output looked complete and passed every structural check. The security review
-found that 2.5.3 put upstream's `createRequests` validation at the head of the pipelines of
-`createEligibility`, `createApprovers`, `createSettings` and `createSessions`, which would have
-rejected them. The Amplify CLI does not run the newest transformer: `amplify-category-api` pins
-1.8.7 exactly, with core 2.11.3 and `aws-cdk-lib` 2.189.1.
+The first build compiled the schema with `@aws-amplify/graphql-transformer` 2.5.3. The output looked
+complete and passed every structural check. The security review found upstream's `createRequests`
+validation at the head of the pipelines of `createEligibility`, `createApprovers`, `createSettings`
+and `createSessions`, which would have rejected them. I pinned 1.8.7, the release the Amplify CLI
+runs, and the symptom went away.
 
-The lesson: when you reproduce what a tool does, run the version that tool runs, not the newest
-library. Read its lock file or its pins. The compile now also stops when two different templates
-have the same name, instead of keeping one of them.
+The cause was in my own compile tool. 2.5.3 shares one defaults function between the create
+mutations and names its template after the first of them, `Mutation.createRequests.init.1.req.vtl`,
+which is also the name of upstream's check. `compile.js` stored templates by file name, so the later
+one replaced the earlier. The pin hid that bug, and it held the tool on an `aws-cdk-lib` release
+whose bundled packages carry open advisories, because 1.8.7 compiles with nothing newer.
+
+The lesson: when a newer library changes your output, find the line that changes before you pin the
+old version. A pin that makes a symptom go away says nothing about its cause. Make silent overwrites
+in your own glue code an error: with the collision check added at the time, the 2.5.3 compile stops
+on that name. A version change still changes the API, so the diff of every pipeline against the
+previous output is part of it; [`design-review.md`](design-review.md#compile-the-schema-offline)
+lists the result for 1.8.7 to 2.5.3.
 
 ## 3. Facts that are easy to get wrong
 

@@ -46,15 +46,57 @@ difference from upstream's commit. Upstream's weaknesses are documented, not pat
 to 18 of the security review). The one exception is the line the compile tool removes from the
 generated Lambda invoke templates, so the caller's token never reaches a function (finding 2).
 
-### Compile the schema offline, with the transformer the Amplify CLI runs
+### Compile the schema offline
 
 The API's resolvers exist only after the Amplify CLI expands the schema. `tools/appsync-compile`
 runs that expansion without an account, with upstream's feature flags, and writes a manifest and
-the templates that `appsync.tf` loops over. The transformer is pinned at 1.8.7, with core 2.11.3,
-because that is what `amplify-category-api` pins for the CLI. `aws-cdk-lib` is at 2.251.0, the
-newest release that transformer compiles with, and it writes the same files as the CLI's 2.189.1.
-The first build used 2.5.3, and the security review found that it generated pipelines that would
-have rejected four mutations (finding 1).
+the templates that `appsync.tf` loops over. It runs transformer 2.5.3 with core 3.6.2 and
+`aws-cdk-lib` 2.279.0. The Amplify CLI pins 1.8.7, and the module ran that release up to v0.5.0,
+but 1.8.7 compiles with no `aws-cdk-lib` newer than 2.251.0, whose bundled packages carry open
+advisories. The first build used 2.5.3 and produced pipelines that would have rejected four
+mutations (finding 1). The cause was a name collision in `compile.js`, which now keeps upstream's
+slot templates under `templates/upstream/`.
+
+From upstream's schema, 2.5.3 generates the same tables, data sources and resolvers as 1.8.7, and
+101 functions with each. A comparison of every template found these differences:
+
+- The create and update mutations of requests, approvers, settings and eligibility run the
+  generated defaults function before upstream's own `init` template, where 1.8.7 ran upstream's
+  template in its place. Upstream's template sets the same defaults again, so its values win.
+- The `authRole` and `unauthRole` ARNs in 52 templates take their partition from `__PARTITION__`,
+  which `appsync.tf` fills in, where 1.8.7 wrote `arn:aws`.
+- The 14 Lambda invoke functions name `"invocationType": "RequestResponse"`, AppSync's default,
+  and their 14 response templates have a different comment.
+- Upstream's 8 `init` templates run in functions named `init1` instead of `init0`, and the two
+  shared defaults functions are named `MutationcreateSharedinit0Function` and
+  `MutationupdateSharedinit0Function`. 2.5.3 names them `MutationcreateRequestsinit0Function` and
+  `MutationupdateRequestsinit0Function`, the names under which 1.8.7 ran upstream's checks, so
+  `compile.js` renames them (see the upgrade below).
+- The 5 list queries pass an index as `index`, the field AppSync's DynamoDB requests read, where
+  1.8.7 wrote `IndexName`. It matters only when an earlier function puts an index in the stash.
+- `requestByApproverAndStatus` and `requestByEmailAndStatus` reject a sort key condition with more
+  than one operator.
+- The schema renames the filter argument of the three index queries on `requests` from
+  `ModelrequestsFilterInput` to `ModelRequestsFilterInput`, a name upstream's web app does not
+  declare. The compile keeps the old name as a copy of the new type, which also has `createdAt`,
+  `updatedAt` and `owner`. The schema also gains an unused input, `AmplifyAIConversationTurnErrorInput`.
+
+The compile validates every operation the web app sends against the compiled schema. One of the
+web app's generated queries, `validateRequest`, is already invalid against the schema upstream
+deploys; the app sends its own inline version, which validates. None of these differences has been
+tested on a live API.
+
+An upgrade from v0.5.0 or earlier must never run a mutation without upstream's check. A function's
+name is its key in Terraform state. Terraform plans the deletion of a removed function before the
+update of the resolvers that use it, and AppSync refuses to delete a function in use
+(terraform-provider-aws issue 15480; not checked against AWS here). A key that keeps its name but
+gets a new template is rewritten before its resolvers move, which for `createRequests` and
+`updateRequests` would mean a few seconds without upstream's checks. The `moved` blocks in `appsync.tf` rename the 10 functions
+whose names change, and each keeps its data source and templates; the rename is an in-place update.
+Each resolver then moves to its new pipeline in one update. A model of the upgrade with
+`terraform_data` (main's manifest applied, then this one's planned) gives 0 created, 0 deleted and
+10 renamed with unchanged templates on Terraform 1.17.3 and OpenTofu 1.12.3; without the `moved`
+blocks it gives 10 created and 10 deleted. Not run against AWS.
 
 ### `__TOKEN__` placeholders, replaced with `replace()`
 
@@ -122,7 +164,7 @@ its status section.
 
 | Area | Before `cb7d319` | After |
 |---|---|---|
-| API generation | Transformer 2.5.3 | 1.8.7, and template name collisions are an error |
+| API generation | Transformer 2.5.3 | 1.8.7, and template name collisions are an error (2.5.3 again since the cause was found, see above) |
 | What a function receives | The whole HTTP request, with the token | No request |
 | Role trust | Service principal only | Tied to the one state machine or API (`aws:SourceArn`) |
 | Grant and revoke IAM | Any role | Roles under `aws-reserved/sso.amazonaws.com` |

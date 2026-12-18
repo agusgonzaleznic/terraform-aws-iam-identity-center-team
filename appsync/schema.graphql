@@ -297,6 +297,11 @@ type Query {
   getOUAccounts(ouIds: [String]!): OUAccountsBatch @aws_iam @aws_cognito_user_pools
 }
 
+input AmplifyAIConversationTurnErrorInput {
+  errorType: String!
+  message: String!
+}
+
 input ModelStringInput {
   ne: String
   eq: String
@@ -480,6 +485,37 @@ input ModelRequestsFilterInput {
   and: [ModelRequestsFilterInput]
   or: [ModelRequestsFilterInput]
   not: ModelRequestsFilterInput
+  owner: ModelStringInput
+}
+
+input ModelrequestsFilterInput {
+  id: ModelIDInput
+  email: ModelStringInput
+  accountId: ModelStringInput
+  accountName: ModelStringInput
+  role: ModelStringInput
+  roleId: ModelStringInput
+  startTime: ModelStringInput
+  duration: ModelStringInput
+  justification: ModelStringInput
+  status: ModelStringInput
+  comment: ModelStringInput
+  username: ModelStringInput
+  approver: ModelStringInput
+  approverId: ModelStringInput
+  approvers: ModelStringInput
+  approver_ids: ModelStringInput
+  revoker: ModelStringInput
+  revokerId: ModelStringInput
+  endTime: ModelStringInput
+  ticketNo: ModelStringInput
+  revokeComment: ModelStringInput
+  session_duration: ModelStringInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  and: [ModelrequestsFilterInput]
+  or: [ModelrequestsFilterInput]
+  not: ModelrequestsFilterInput
   owner: ModelStringInput
 }
 
@@ -907,34 +943,6 @@ input ModelSubscriptionEligibilityFilterInput {
   updatedAt: ModelSubscriptionStringInput
   and: [ModelSubscriptionEligibilityFilterInput]
   or: [ModelSubscriptionEligibilityFilterInput]
-}
-
-input ModelrequestsFilterInput {
-  id: ModelIDInput
-  email: ModelStringInput
-  accountId: ModelStringInput
-  accountName: ModelStringInput
-  role: ModelStringInput
-  roleId: ModelStringInput
-  startTime: ModelStringInput
-  duration: ModelStringInput
-  justification: ModelStringInput
-  status: ModelStringInput
-  comment: ModelStringInput
-  username: ModelStringInput
-  approver: ModelStringInput
-  approverId: ModelStringInput
-  approvers: ModelStringInput
-  approver_ids: ModelStringInput
-  revoker: ModelStringInput
-  revokerId: ModelStringInput
-  endTime: ModelStringInput
-  ticketNo: ModelStringInput
-  revokeComment: ModelStringInput
-  session_duration: ModelStringInput
-  and: [ModelrequestsFilterInput]
-  or: [ModelrequestsFilterInput]
-  not: ModelrequestsFilterInput
 }
 
 type ModelrequestsConnection @aws_iam @aws_cognito_user_pools {

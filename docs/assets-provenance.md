@@ -35,9 +35,11 @@ at that commit is MIT No Attribution, Copyright Amazon.com, Inc. or its affiliat
 | `UPSTREAM` | Repository, commit and tag | Written by `tools/sync-upstream.sh` | Not upstream's file |
 
 The generated API files come from upstream's schema through these npm packages, pinned in
-`tools/appsync-compile/package.json` and its lock file: `@aws-amplify/graphql-transformer` 1.8.7,
-`@aws-amplify/graphql-transformer-core` 2.11.3, `aws-cdk-lib` 2.251.0, `graphql-ttl-transformer`
-2.0.2 and `constructs` (`^10.3.0`, resolved in the lock). Their licences were not checked for this
+`tools/appsync-compile/package.json` and its lock file: `@aws-amplify/graphql-transformer` 2.5.3,
+`@aws-amplify/graphql-transformer-core` 3.6.2, `aws-cdk-lib` 2.279.0, `graphql` 15.11.0,
+`graphql-ttl-transformer` 2.0.2 and `constructs` (`^10.3.0`, resolved in the lock). The compile
+also reads upstream's web app under `src/` to validate its operations; nothing from it is vendored.
+Their licences were not checked for this
 page; the generated files are listed under upstream's licence in `NOTICE`.
 
 CI's "Vendored files match upstream" job checks out upstream at the commit in `UPSTREAM`,
