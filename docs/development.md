@@ -143,14 +143,18 @@ tools/build-lambdas.py --check    # what CI runs: the zips match the sources and
 terraform init -backend=false && terraform test
 ```
 
-The compile tool must stay on `@aws-amplify/graphql-transformer` 1.8.7 with core 2.11.3. A newer
-transformer generates different resolvers from the same schema; see
-[`lessons-learned.md`](lessons-learned.md#2-the-transformer-version-is-part-of-the-api). A template
-name collision stops the compile. `aws-cdk-lib` is at 2.251.0, the newest release 1.8.7 compiles
-with: from 2.252.0 the compile fails with "Could not fetch keySchema". The `overrides` in
-`package.json` put the whole tree on that release and lift `basic-ftp`, `tmp` and `glob` past their
-advisories, which leaves the compiled files unchanged. After any change to these pins, run
-`tools/sync-upstream.sh` and confirm that `git diff` shows no change to `appsync/`.
+The compile tool runs `@aws-amplify/graphql-transformer` 2.5.3 with core 3.6.2 and `aws-cdk-lib`
+2.279.0. The transformer gives upstream's own slot templates the file names of generated ones, so
+they are stored under `templates/upstream/`; any other name collision stops the compile. The compile
+also keeps the filter type name `ModelrequestsFilterInput` that upstream's web app declares, and it
+stops unless every operation the web app sends validates against the compiled schema. The
+`overrides` in `package.json` put the whole tree on that `aws-cdk-lib` release, including the copy
+that `graphql-ttl-transformer` pulls in through `@aws-amplify/amplify-cli-core`, and lift
+`basic-ftp`, `glob`, `tmp` and `zod` past their advisories; a compile without them writes the same
+files. After any change to these pins, run `tools/sync-upstream.sh` and confirm that `git diff`
+shows no change to `appsync/`. A new transformer release changes the API: compare every pipeline with
+the previous output before taking it; see
+[`lessons-learned.md`](lessons-learned.md#2-find-the-mechanism-before-pinning-a-version).
 
 After a sync, compare upstream's `amplify/backend/function/*/*-cloudformation-template.json` with
 `lambda.tf` for new functions, environment variables and permissions, and `amplify/backend/custom`

@@ -15,13 +15,18 @@
 //   __ADMIN_ROLES__ (a VTL list literal)
 //   __TABLE_PREFIX__<table key> (a DynamoDB table name)
 //
-// The transformer version is the one the Amplify CLI itself runs: amplify-category-api, which CLI
-// 14.0.0 installs, pins @aws-amplify/graphql-transformer exactly (1.8.7 in 5.15.8, the npm dist-tag
-// api-plugin-stable). A newer transformer generates different pipelines from the same schema.
+// The transformer is 2.5.3, the release Amplify Gen 2's graphql-api-construct 1.22.5 pins. The
+// Amplify CLI, which upstream deploys with, still runs 1.8.7, but 1.8.7 does not compile with an
+// aws-cdk-lib newer than 2.251.0, whose bundled packages carry open advisories. From upstream's schema
+// the two releases generate the same pipelines apart from the differences docs/design-review.md
+// lists. Three of them are handled here: upstream's slot templates share a file name with generated
+// ones, shared init functions take keys that 1.8.7 used for other templates, and one filter type of
+// the web app was renamed.
 
 const fs = require('fs');
 const path = require('path');
 const cdk = require('aws-cdk-lib');
+const graphql = require('graphql');
 const { executeTransform } = require('@aws-amplify/graphql-transformer');
 const core = require('@aws-amplify/graphql-transformer-core');
 const ttl = require('graphql-ttl-transformer');
@@ -83,12 +88,19 @@ executeTransform({
   nestedStackProvider: { provide: (scope, name) => new cdk.NestedStack(scope, name) },
   assetProvider: {
     provide: (scope, name, props) => {
+      // The transformer gives upstream's own slot templates (api/team/resolvers/*.vtl) the file name
+      // of the generated template they follow, and names a template that several resolvers share
+      // after the first of them: Mutation.createRequests.init.1.req.vtl is both upstream's
+      // createRequests check and the defaults every create mutation runs. Upstream's copies go under
+      // upstream/, so neither can replace the other.
+      const base = props.fileName.replace(/^resolvers\//, '');
+      const key = props.fileName === `resolvers/${base}` && userTemplates[base] === props.fileContent ? `resolvers/upstream/${base}` : props.fileName;
       // Two different templates under one name would make one of them silently win.
-      if (assets[props.fileName] !== undefined && assets[props.fileName] !== props.fileContent) {
-        throw new Error(`two different templates are both named ${props.fileName}`);
+      if (assets[key] !== undefined && assets[key] !== props.fileContent) {
+        throw new Error(`two different templates are both named ${key}`);
       }
-      assets[props.fileName] = props.fileContent;
-      return { assetHash: 'x', httpUrl: `https://ASSET/${props.fileName}`, s3BucketName: 'ASSET', s3ObjectKey: props.fileName, s3ObjectUrl: `s3://ASSET/${props.fileName}` };
+      assets[key] = props.fileContent;
+      return { assetHash: 'x', httpUrl: `https://ASSET/${key}`, s3BucketName: 'ASSET', s3ObjectKey: key, s3ObjectUrl: `s3://ASSET/${key}` };
     },
   },
   synthParameters: {
@@ -224,7 +236,8 @@ const refOf = (v, file) => {
 
 const templates = {}; // relative path -> content
 const adminRolesLiteral = new RegExp(`\\[\\s*"${ADMIN_ROLE_MARK}"\\s*\\]`, 'g');
-// The one deliberate change to what the transformer generates. Its Lambda invoke template passes the
+// The first of three deliberate changes to what the transformer generates (the others: the names of
+// shared init functions and the ModelrequestsFilterInput copy, both below). Its Lambda invoke template passes the
 // whole HTTP request to the function, headers included, so the caller's token reaches every function
 // behind the API, and two of upstream's functions print their event to CloudWatch Logs. No function
 // reads event.request, so the line is dropped.
@@ -355,6 +368,114 @@ for (const [file, tpl] of Object.entries(stacks)) {
   }
 }
 
+// --- function names: a key keeps its meaning across releases ------------------
+
+// A function's name is its key in Terraform state. A key that a released version used and that comes
+// to hold another template is rewritten on upgrade before its resolvers move to their new pipelines,
+// which then run the wrong template for a few seconds. 2.5.3 names the shared create and update
+// defaults after their first resolver, MutationcreateRequestsinit0Function and ...updateRequests...,
+// the keys under which 1.8.7 ran upstream's checks. Shared init functions are named after no resolver
+// instead, so the moved blocks in appsync.tf rename every function without changing its template.
+const sharedBy = {};
+for (const [key, r] of Object.entries(manifest.resolvers)) {
+  for (const f of r.functions) (sharedBy[f] = sharedBy[f] || []).push(key);
+}
+const renamed = {};
+for (const [name, users] of Object.entries(sharedBy)) {
+  const m = name.match(/^Mutation(create|update|delete)[A-Za-z0-9]+init(\d+)Function$/);
+  if (!m || users.length < 2) continue;
+  const to = `Mutation${m[1]}Sharedinit${m[2]}Function`;
+  if (manifest.functions[to] || Object.values(renamed).includes(to)) throw new Error(`cannot rename ${name}: ${to} exists`);
+  renamed[name] = to;
+}
+const EXPECTED_RENAMES = ['MutationcreateRequestsinit0Function', 'MutationupdateRequestsinit0Function'];
+if (Object.keys(renamed).sort().join() !== EXPECTED_RENAMES.join()) {
+  throw new Error(`shared init functions changed (${Object.keys(renamed).join(', ')}); check the moved blocks in appsync.tf`);
+}
+for (const [from, to] of Object.entries(renamed)) {
+  const fn = manifest.functions[from];
+  delete manifest.functions[from];
+  for (const [kind, ext] of [['request', 'req'], ['response', 'res']]) {
+    const rel = fn[`${kind}_template`];
+    if (rel !== `inline/${from}.${ext}.vtl`) continue;
+    fn[`${kind}_template`] = `inline/${to}.${ext}.vtl`;
+    if (templates[fn[`${kind}_template`]] !== undefined) throw new Error(`template name collision: ${fn[`${kind}_template`]}`);
+    templates[fn[`${kind}_template`]] = templates[rel];
+    delete templates[rel];
+  }
+  manifest.functions[to] = fn;
+  for (const r of Object.values(manifest.resolvers)) r.functions = r.functions.map((f) => (f === from ? to : f));
+}
+
+// --- schema: what upstream's web app expects ----------------------------------
+
+// 1.8.7 named the filter argument of the index queries on the model `requests`
+// ModelrequestsFilterInput, and the web app declares that name in src/graphql/queries.js. 2.5.3 names
+// it ModelRequestsFilterInput, the type listRequests uses. Keep the old name: copy the type under it
+// and point those queries back at it. Each step must find exactly what it expects, so a transformer
+// that changes this again stops the compile.
+const LEGACY_FILTERS = [
+  { name: 'ModelrequestsFilterInput', copyOf: 'ModelRequestsFilterInput', fields: ['requestByEmailAndStatus', 'requestByStatus', 'requestByApproverAndStatus'] },
+];
+let schemaText = assets['schema.graphql'];
+for (const { name, copyOf, fields } of LEGACY_FILTERS) {
+  if (new RegExp(`^input ${name} \\{`, 'm').test(schemaText)) throw new Error(`the schema defines ${name} already; drop its compatibility step`);
+  const blocks = schemaText.match(new RegExp(`^input ${copyOf} \\{\\n[^}]*\\n\\}\\n`, 'gm')) || [];
+  if (blocks.length !== 1) throw new Error(`expected one input ${copyOf}, found ${blocks.length}`);
+  for (const field of fields) {
+    const line = new RegExp(`^(  ${field}\\(.*filter: )${copyOf}([,)])`, 'gm');
+    const found = (schemaText.match(line) || []).length;
+    if (found !== 1) throw new Error(`expected one ${field} taking filter: ${copyOf}, found ${found}`);
+    schemaText = schemaText.replace(line, `$1${name}$2`);
+  }
+  schemaText = schemaText.replace(blocks[0], `${blocks[0]}\n${blocks[0].replace(new RegExp(`\\b${copyOf}\\b`, 'g'), name)}`);
+}
+
+// Every operation the web app sends must validate against the compiled schema, with AppSync's own
+// scalars and directives declared: the generated ones in src/graphql/{queries,mutations,subscriptions}.js
+// and the ones its components write inline. One generated operation is already invalid against the
+// schema upstream deploys, and the app sends its own inline version instead; it must stay invalid,
+// so the exception is dropped once upstream regenerates it.
+const STALE_IN_UPSTREAM = { 'queries.js:validateRequest': 'Requests/Request.js calls the inline query in Shared/RequestService.js' };
+const APPSYNC_SDL = [
+  ...['AWSDate', 'AWSTime', 'AWSDateTime', 'AWSTimestamp', 'AWSEmail', 'AWSJSON', 'AWSURL', 'AWSPhone', 'AWSIPAddress'].map((s) => `scalar ${s}`),
+  ...['aws_iam', 'aws_api_key', 'aws_oidc', 'aws_lambda'].map((d) => `directive @${d} on OBJECT | FIELD_DEFINITION`),
+  'directive @aws_cognito_user_pools(cognito_groups: [String]) on OBJECT | FIELD_DEFINITION',
+  'directive @aws_auth(cognito_groups: [String]) on FIELD_DEFINITION',
+  'directive @aws_subscribe(mutations: [String]) on FIELD_DEFINITION',
+].join('\n');
+const appSchema = graphql.buildSchema(`${APPSYNC_SDL}\n${schemaText}`);
+const webAppOps = []; // [label, operation text]
+for (const f of ['queries.js', 'mutations.js', 'subscriptions.js']) {
+  const text = fs.readFileSync(path.join(upstream, 'src/graphql', f), 'utf8');
+  for (const [, name, op] of text.matchAll(/export const (\w+) = \/\* GraphQL \*\/ `([^`]*)`/g)) webAppOps.push([`${f}:${name}`, op]);
+}
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+for (const f of walk(path.join(upstream, 'src')).filter((p) => /\.(js|jsx|ts|tsx)$/.test(p) && !p.startsWith(path.join(upstream, 'src/graphql/')))) {
+  const text = fs.readFileSync(f, 'utf8');
+  for (const m of text.matchAll(/`([^`]*)`/g)) {
+    if (!/^\s*(query|mutation|subscription)\b/.test(m[1])) continue;
+    const label = `${path.relative(upstream, f)}:${text.slice(0, m.index).split('\n').length}`;
+    if (m[1].includes('${')) throw new Error(`${label} builds its operation from parts, so it cannot be checked`);
+    webAppOps.push([label, m[1]]);
+  }
+}
+const webAppErrors = [];
+for (const [label, op] of webAppOps) {
+  const errors = graphql.validate(appSchema, graphql.parse(op));
+  if (label in STALE_IN_UPSTREAM) {
+    if (errors.length === 0) webAppErrors.push(`${label} validates now; drop it from STALE_IN_UPSTREAM`);
+  } else {
+    for (const e of errors) webAppErrors.push(`${label}: ${e.message}`);
+  }
+}
+for (const label of Object.keys(STALE_IN_UPSTREAM)) {
+  if (!webAppOps.some(([l]) => l === label)) webAppErrors.push(`${label} is gone; drop it from STALE_IN_UPSTREAM`);
+}
+const webAppOperations = webAppOps.length;
+if (webAppOperations < 50) throw new Error(`found only ${webAppOperations} operations in the web app`);
+if (webAppErrors.length) throw new Error(`the web app's operations do not validate:\n${webAppErrors.join('\n')}`);
+
 // --- write ------------------------------------------------------------------
 
 const sortKeys = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
@@ -362,7 +483,7 @@ for (const k of Object.keys(manifest)) manifest[k] = sortKeys(manifest[k]);
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(path.join(outDir, 'templates'), { recursive: true });
-fs.writeFileSync(path.join(outDir, 'schema.graphql'), assets['schema.graphql']);
+fs.writeFileSync(path.join(outDir, 'schema.graphql'), schemaText);
 for (const [rel, content] of Object.entries(templates)) {
   const target = path.join(outDir, 'templates', rel);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -373,5 +494,6 @@ fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest,
 if (requestLinesDropped === 0) throw new Error('no Lambda invoke template was found');
 console.log(
   `tables=${Object.keys(manifest.tables).length} data_sources=${Object.keys(manifest.data_sources).length} ` +
-    `functions=${Object.keys(manifest.functions).length} resolvers=${Object.keys(manifest.resolvers).length} templates=${Object.keys(templates).length}`,
+    `functions=${Object.keys(manifest.functions).length} resolvers=${Object.keys(manifest.resolvers).length} templates=${Object.keys(templates).length} ` +
+    `web_app_operations=${webAppOperations}`,
 );

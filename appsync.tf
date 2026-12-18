@@ -219,6 +219,60 @@ resource "aws_appsync_function" "this" {
   response_mapping_template = local.appsync_templates[each.value.response_template]
 }
 
+# Upgrades from v0.5.0 and earlier, compiled with transformer 1.8.7. Each of these functions keeps
+# its data source and templates under the new name, so the upgrade renames them in place (the name
+# is not a replacing attribute) and then moves each resolver to its new pipeline in one update.
+# Without them, a removed function would be deleted before the resolvers that use it are updated.
+moved {
+  from = aws_appsync_function.this["MutationcreateRequestsinit0Function"]
+  to   = aws_appsync_function.this["MutationcreateRequestsinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationupdateRequestsinit0Function"]
+  to   = aws_appsync_function.this["MutationupdateRequestsinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationcreateApproversinit0Function"]
+  to   = aws_appsync_function.this["MutationcreateApproversinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationupdateApproversinit0Function"]
+  to   = aws_appsync_function.this["MutationupdateApproversinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationcreateEligibilityinit0Function"]
+  to   = aws_appsync_function.this["MutationcreateEligibilityinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationupdateEligibilityinit0Function"]
+  to   = aws_appsync_function.this["MutationupdateEligibilityinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationcreateSettingsinit0Function"]
+  to   = aws_appsync_function.this["MutationcreateSettingsinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationupdateSettingsinit0Function"]
+  to   = aws_appsync_function.this["MutationupdateSettingsinit1Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationcreateSessionsinit0Function"]
+  to   = aws_appsync_function.this["MutationcreateSharedinit0Function"]
+}
+
+moved {
+  from = aws_appsync_function.this["MutationupdateSessionsinit0Function"]
+  to   = aws_appsync_function.this["MutationupdateSharedinit0Function"]
+}
+
 resource "aws_appsync_resolver" "this" {
   for_each = local.appsync_resolvers
 

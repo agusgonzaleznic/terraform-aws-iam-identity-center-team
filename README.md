@@ -151,10 +151,11 @@ flowchart TD
 
 The API is the part upstream never writes down. Its schema uses Amplify directives such as `@model`
 and `@auth`, which the Amplify CLI expands into resolvers while it deploys. I run that same expansion
-offline, with upstream's feature flags and the transformer release the CLI itself runs
-(`@aws-amplify/graphql-transformer` 1.8.7, which `amplify-category-api` pins exactly). The result is
-in `appsync/`: the compiled schema, 336 mapping templates and a manifest that `appsync.tf` loops
-over. One line of the generated templates is changed on purpose, described
+offline, with upstream's feature flags and `@aws-amplify/graphql-transformer` 2.5.3, the release
+Amplify Gen 2 runs (the CLI still pins 1.8.7, which cannot move to an `aws-cdk-lib` without open
+advisories). The result is in `appsync/`: the compiled schema, 336 mapping templates and a manifest
+that `appsync.tf` loops over. The compile stops unless every operation upstream's web app sends
+validates against that schema. One line of the generated templates is changed on purpose, described
 [below](#-where-it-differs-from-upstream).
 
 ## 💶 What it costs
@@ -340,6 +341,7 @@ On purpose:
 | Self sign-up in Cognito | Open | Off. Only people arriving from Identity Center, or created by an administrator, get an account |
 | Sign-in flows of the web client | Password and custom flows allowed, as Cognito's default | Refresh only. People sign in through the hosted UI and the SAML provider |
 | What the API passes to a function | The whole HTTP request, with the caller's token in its headers | Not the request. This is the one line changed in the generated templates; no function reads it |
+| GraphQL transformer that generates the resolvers | 1.8.7, the release the Amplify CLI pins | 2.5.3, compiled offline. [`design-review.md`](docs/design-review.md#compile-the-schema-offline) lists what that changes in the generated API |
 | Asking the API for its schema | Allowed | Introspection is off |
 | Lambda permissions on tables | Wildcards such as `table/Settings-*` | The ARN of each table the function uses |
 | Roles of the state machines and of the API's data sources | Any state machine or API in the account can be given them | Each role can only be assumed for its own state machine, or for this API |

@@ -37,7 +37,7 @@ Center.
 
 | # | Finding | Status |
 |---|---|---|
-| 1 | The API was compiled with a transformer release that broke four mutations | fixed |
+| 1 | The compile tool let one template replace another, which broke four mutations | fixed |
 | 2 | The caller's token was passed to every function behind the API | fixed |
 | 3 | API introspection was on | fixed |
 | 4 | State machine and data source roles could be given to any state machine or API in the account | fixed |
@@ -57,20 +57,29 @@ Center.
 | 18 | Destroying the module during a session leaves the access in place | documented (upstream design) |
 | 19 | Users may be able to change their own e-mail attribute | **open** |
 
-### 1. The API was compiled with a transformer release that broke four mutations
+### 1. The compile tool let one template replace another, which broke four mutations
 
-At `be6547b` the compile tool used `@aws-amplify/graphql-transformer` 2.5.3. From the same schema,
-that release put upstream's `createRequests` validation at the head of the pipelines of
-`createEligibility`, `createApprovers`, `createSettings` and `createSessions`, which would have
-rejected them.
+At `be6547b` the compile tool used `@aws-amplify/graphql-transformer` 2.5.3, and its output put
+upstream's `createRequests` validation at the head of the pipelines of `createEligibility`,
+`createApprovers`, `createSettings` and `createSessions`, which would have rejected them.
 
-**Fixed.** The tool now pins 1.8.7, with `@aws-amplify/graphql-transformer-core` 2.11.3 and
+**Fixed.** The tool then pinned 1.8.7, with `@aws-amplify/graphql-transformer-core` 2.11.3 and
 `aws-cdk-lib` 2.189.1: the release `amplify-category-api` pins for the Amplify CLI. The API was
-regenerated. Two different templates with the same name are now a hard error in `compile.js`.
-**Verified:** the "Vendored files match upstream" job regenerated the API from upstream's commit on
-18 December 2026 with no difference. **Not verified:** the effect on a live API. **Later:** after
+regenerated, and two different templates with the same name became a hard error in `compile.js`.
+**Verified:** the "Vendored files match upstream" job regenerated that 1.8.7 output from upstream's
+commit on 18 December 2026 with no difference. **Not verified:** the effect on a live API. **Later:** after
 v0.1.0, `aws-cdk-lib` moved to 2.251.0, the newest release this transformer compiles with, to clear
 Dependabot alerts; the regenerated API is identical.
+
+**Root cause, found later.** The transformer was not at fault. 2.5.3 shares one defaults function
+between the create mutations and names its template after the first of them,
+`Mutation.createRequests.init.1.req.vtl`, which is also the name of upstream's own `createRequests`
+check. `compile.js` kept templates in a map keyed by file name, so upstream's check replaced the
+shared defaults. The same overwrite put upstream's `updateRequests` check at the head of the other
+four update pipelines, which the review did not report. The tool now keeps upstream's slot templates
+under `appsync/templates/upstream/` and
+runs 2.5.3 again; [`design-review.md`](design-review.md#compile-the-schema-offline) lists what that
+changes in the generated API. The collision check stays. **Not verified:** the effect on a live API.
 
 ### 2. The caller's token was passed to every function behind the API
 
