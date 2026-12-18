@@ -26,7 +26,7 @@ creates the same backend as ordinary resources you can read, plan and review.
 
 <br>
 
-**[Status](#-status) · [Quick start](#-quick-start) · [What it builds](#-what-it-builds) · [Deploying](#-from-zero-to-sign-in) · [Security](#-security-model) · [Defaults](#-where-it-differs-from-upstream) · [Limits](#-what-it-doesnt-do) · [Reference](#-reference) · [Upstream](#-following-upstream) · [CI](#-what-ci-checks) · [Contributing](#-contributing) · [Releases](#-how-a-release-happens) · [Support](#-support-this-project) · [Licence](#-licence)**
+**[Status](#-status) · [Quick start](#-quick-start) · [What it builds](#-what-it-builds) · [Cost](#-what-it-costs) · [Deploying](#-from-zero-to-sign-in) · [Security](#-security-model) · [Defaults](#-where-it-differs-from-upstream) · [Limits](#-what-it-doesnt-do) · [Reference](#-reference) · [Upstream](#-following-upstream) · [CI](#-what-ci-checks) · [Contributing](#-contributing) · [Releases](#-how-a-release-happens) · [Docs](#-documentation) · [Support](#-support-this-project) · [Licence](#-licence)**
 
 </div>
 
@@ -34,11 +34,10 @@ creates the same backend as ordinary resources you can read, plan and review.
 
 ## 🚦 Status
 
-**As of 17 December 2026 I have not applied this module to an AWS account, and no version is
-released.** It has been applied to [LocalStack](https://www.localstack.cloud/), an emulator, where
+**As of 18 December 2026 I have not applied this module to an AWS account, and its 0.x releases
+are for testing it.** CI applies it to [LocalStack](https://www.localstack.cloud/), an emulator, where
 all of it creates except the CloudTrail Lake event data store, which LocalStack doesn't offer. It
-passes `validate` and its tests against a mocked AWS provider, with Terraform and with OpenTofu, and
-the web app builds against its outputs.
+passes `validate` and its tests against a mocked AWS provider, with Terraform and with OpenTofu.
 
 That shows the module is wired correctly and that an emulator accepts every request it makes. It
 doesn't show that TEAM works once deployed: nobody has signed in, sent a request or been granted
@@ -72,7 +71,7 @@ release of each: Terraform 1.8.5 and 1.17.3, OpenTofu 1.8.9 and 1.13.11.
 ```hcl
 module "team" {
   source  = "agusgonzaleznic/iam-identity-center-team/aws"
-  version = "~> 1.0"
+  version = "~> 0.1"
 
   idc_login_url      = "https://d-1234567890.awsapps.com/start"
   team_admin_group   = "team-admins"
@@ -90,7 +89,9 @@ output "team_frontend" {
 
 Three inputs are required: the URL of your IAM Identity Center access portal, and the display names
 of the two Identity Center groups whose members administer and audit TEAM. Everything else has a
-default, listed in the [reference](#-reference).
+default, listed in the [reference](#-reference). With the defaults it also creates a CloudTrail Lake
+event data store for the whole organization, whose cost grows with the organization's activity:
+[what it costs](#-what-it-costs) has the figures and the inputs that change it.
 
 Until the first release, and with OpenTofu if its registry doesn't list the module, use the Git
 source with a commit or a release tag and drop the `version` line:
@@ -156,6 +157,55 @@ in `appsync/`: the compiled schema, 336 mapping templates and a manifest that `a
 over. One line of the generated templates is changed on purpose, described
 [below](#-where-it-differs-from-upstream).
 
+## 💶 What it costs
+
+One charge is fixed: the KMS customer managed key, at USD 1 a month (USD 2 after its first yearly
+rotation, USD 3 after the second, then flat). The rest is billed per use. The one item that doesn't
+follow TEAM's own use is the CloudTrail Lake event data store the module creates by default: it
+ingests the management events of the whole organization, in every Region, at USD 0.75 per GB, so its
+cost follows your organization's activity. `cloudtrail_audit_logs` narrows it to read or write events
+or stops ingestion with `none`, and `cloudtrail_event_data_store_arn` uses an existing store instead.
+AWS closed CloudTrail Lake to new customers on 31 May 2026
+([notice](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-lake-service-availability-change.html));
+if your organization doesn't use it yet, read the notice before relying on the default store.
+
+Deletion protection is on by default for the tables, the user pool and the event data store, so
+`destroy` stops on them, and the store keeps ingesting, until you set `deletion_protection` and
+`cloudtrail_termination_protection` to `false`.
+
+The example is a small organisation: 50 people signing in through IAM Identity Center, 100 access
+requests a month (each approved, granted and revoked), default retention, notifications off, in an
+account past its 12-month AWS Free Tier. Its usage figures are estimates, not measurements.
+
+| Item | Pricing | Fixed a month | Example month |
+|---|---|---|---|
+| KMS key | USD 1 per key-month; USD 1 more for each of the first two rotations | USD 1.00 | USD 1.00 |
+| CloudTrail Lake ingestion | USD 0.75 per GB of management events | USD 0.75 per GB | USD 0.75 per GB |
+| CloudTrail Lake queries | USD 0.005 per GB scanned | USD 0 | up to USD 0.12 per GB ingested |
+| Cognito | 50 federated monthly active users free, then USD 0.015 each | USD 0 | USD 0 |
+| AppSync | USD 4 per million operations; USD 2 per million real-time updates; USD 0.08 per million connection-minutes | USD 0 | USD 0.15 |
+| Amplify Hosting | USD 0.023 per GB-month stored; USD 0.15 per GB served | under USD 0.01 | USD 0.30 |
+| DynamoDB | USD 0.625 per million writes; USD 0.125 per million reads | about USD 0 | USD 0.01 |
+| Step Functions | 4,000 state transitions a month free, then USD 0.000025 each | USD 0 | USD 0 |
+| Lambda, X-Ray, CloudWatch Logs, SQS, KMS requests | inside their monthly free allowances | USD 0 | USD 0 |
+| **Total** | | **USD 1.00 + Lake ingestion** | **about USD 1.46 + Lake** |
+
+The 50 free federated users are shared by every user pool in the account or organization. On an
+account still in its 12-month Free Tier, AppSync and Amplify cost nothing at this size; accounts
+opened since 15 July 2025 get Free Tier credits instead. The Lambda, X-Ray, CloudWatch Logs, SQS and
+KMS request lines assume the account has those monthly allowances to spare. Prices are
+AWS list prices read on 18 December 2026; where a page names a Region it is US East (N. Virginia).
+They differ by Region and change over time:
+[KMS](https://aws.amazon.com/kms/pricing/),
+[CloudTrail](https://aws.amazon.com/cloudtrail/pricing/),
+[Cognito](https://aws.amazon.com/cognito/pricing/),
+[AppSync](https://aws.amazon.com/appsync/pricing/),
+[Amplify Hosting](https://aws.amazon.com/amplify/amplifyhosting/),
+[DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/),
+[Step Functions](https://aws.amazon.com/step-functions/pricing/),
+[Lambda](https://aws.amazon.com/lambda/pricing/),
+[CloudWatch](https://aws.amazon.com/cloudwatch/pricing/).
+
 ## 🚀 From zero to sign-in
 
 ```mermaid
@@ -178,7 +228,7 @@ register the TEAM account as delegated administrator for the three:
 ```hcl
 module "team_delegated_admin" {
   source  = "agusgonzaleznic/iam-identity-center-team/aws//modules/delegated-admin"
-  version = "~> 1.0"
+  version = "~> 0.1"
 
   team_account_id = "111122223333"
 }
@@ -219,7 +269,7 @@ It refuses an upstream checkout at any other commit. Run it again whenever an ap
 ## 🔐 Security model
 
 TEAM hands out access to your AWS accounts, so the account it runs in is as sensitive as the
-organization itself. An independent review of this module on 17 December 2026 found the points
+organization itself. A security review of this module on 17 December 2026 found the points
 below. The ones the module could fix are fixed, and listed in the
 [next section](#-where-it-differs-from-upstream). These are the ones you have to know about,
 because they come from how TEAM works or from upstream's code, which the module doesn't patch.
@@ -254,8 +304,9 @@ administrator. Anyone who may call `cognito-idp:DescribeUserPoolClient` on the p
 secret, and so can anyone who can read your Terraform state. Leave it off unless you need it, and
 if you turn it on, deny that action to everyone but the automation.
 
-**Tokens and logs.** Two of upstream's functions print the event they receive. The generated API
-used to pass the caller's token to every function inside that event; this module removes it. The
+**Tokens and logs.** Four of upstream's functions print the event they receive, two of them behind
+the API. The generated API used to pass the caller's token to every function behind it inside that
+event; this module removes it. The
 functions still log who called and with which arguments, for 365 days by default.
 
 **Session log queries.** Any signed-in user can create a session record and read the CloudTrail Lake
@@ -512,10 +563,9 @@ What none of this proves:
 A third workflow, `.github/workflows/markdown-lint.yml`, lints every Markdown file with the shared
 rules in [github-reusable-workflows](https://github.com/agusgonzaleznic/github-reusable-workflows).
 
-As of 17 December 2026 none of these workflows has run on GitHub yet. On my machine the same
-commands pass with AWS provider 6.75.0: `validate` and the mocked tests on Terraform 1.8.5 and
-1.17.3 and on OpenTofu 1.8.9 and 1.13.11, and the Terratest suite on LocalStack 2026.12.0 with
-Terraform 1.17.3 and with OpenTofu 1.13.11.
+All three workflows passed on GitHub on 18 December 2026; the LocalStack apply created and destroyed
+316 resources with each tool. On my machine `validate` and the mocked tests also pass on the oldest
+releases, Terraform 1.8.5 and OpenTofu 1.8.9, with AWS provider 6.75.0.
 
 ## 🤝 Contributing
 
@@ -591,9 +641,22 @@ flowchart TD
 
 - Every pull request gets the check `Release / Check the version`, which says what its merge
   releases. The registry shows this README, so a change to it is released too.
-- The version comes from the newest tag. With no tag yet, the first one is `v1.0.0`.
+- The version comes from the newest tag. The first one is `v0.1.0`, while the module is unproven in a
+  real AWS account; a pull request with the label `breaking` then takes it to `v1.0.0`.
 - A new upstream release that changes inputs, outputs or resource names gets the label `breaking`.
 - The release notes list the pull requests merged since the previous tag.
+
+## 📚 Documentation
+
+| Document | What it holds |
+|---|---|
+| [Architecture](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/architecture.md) | The parts, how a request flows from sign-in to revoke, how the vendored files are generated, and why |
+| [Development](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/development.md) | Tools, validate, the mocked and LocalStack tests, pre-commit, CI and the release |
+| [Security posture](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/security-posture.md) | What is in and out of scope for a report, and what the module already does |
+| [Security review](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/security.md) | The review of 17 December 2026, its findings and their status |
+| [Design review](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/design-review.md) | The main design decisions and their reasons |
+| [Lessons learned](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/lessons-learned.md) | What building it taught |
+| [Asset provenance](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/assets-provenance.md) | Where the emblem, the vendored files and the Lambda zips come from, and their licences |
 
 ## 💛 Support this project
 

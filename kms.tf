@@ -5,7 +5,9 @@
 # The policy follows the pattern of the AWS managed keys: any principal of this
 # account may use the key, but only through the services listed, and only if
 # its own IAM policy lets it use that service's resource. So a role that may
-# read a table can decrypt the table, and nothing else can.
+# read a table can decrypt the table. The first statement gives the account
+# kms:*, so a principal whose IAM policy allows KMS actions on this key, such
+# as an administrator, can also use it directly.
 #
 # That means the key adds no separation between principals inside the account:
 # whoever IAM lets read a table reads it decrypted. What it gives is a key you
