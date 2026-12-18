@@ -4,8 +4,9 @@
 # leave the runner.
 #
 # It needs the LocalStack image with the paid services, because Cognito, AppSync and Amplify are not
-# in the free one. The auth token is the repository secret LOCALSTACK_TOKEN. A pull request from a
-# fork or from Dependabot gets no secrets, so there the jobs say so and pass without running.
+# in the free one. The auth token is the secret LOCALSTACK_TOKEN, stored twice: as an Actions secret,
+# and as a Dependabot secret because a Dependabot pull request gets only Dependabot secrets. A pull
+# request from a fork gets no secrets, so there the jobs say so and pass without running.
 #
 # LocalStack does not emulate CloudTrail Lake, so the event data store is the one resource this run
 # never creates. Nothing here touches an AWS account.
@@ -44,8 +45,8 @@ jobs:
       matrix:
         tool: [terraform, tofu]
     steps:
-      # Only the two steps that need the token get it. The actions, Terraform and the tests never
-      # see it.
+      # Only the two steps that need the token get it in their environment. The actions, Terraform
+      # and the tests don't, though the tests can reach the Docker daemon that runs LocalStack.
       - name: Check for the LocalStack token
         id: token
         env:
@@ -55,7 +56,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No LOCALSTACK_TOKEN secret in this run (a fork or Dependabot pull request gets none), so the LocalStack tests did not run."
+            echo "::notice::No LOCALSTACK_TOKEN secret in this run (a pull request from a fork gets none), so the LocalStack tests did not run."
           fi
 
       - name: Checkout repository
