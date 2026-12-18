@@ -147,9 +147,11 @@ are in no file upstream publishes. `tools/appsync-compile/compile.js` runs the s
 offline, without an AWS account and without the Amplify CLI:
 
 - **Transformer versions.** `@aws-amplify/graphql-transformer` 1.8.7 with
-  `@aws-amplify/graphql-transformer-core` 2.11.3 and `aws-cdk-lib` 2.189.1, pinned in
+  `@aws-amplify/graphql-transformer-core` 2.11.3 and `aws-cdk-lib` 2.251.0, pinned in
   `tools/appsync-compile/package.json` and its lock file. The comment in `compile.js` gives the
   reason: `amplify-category-api`, which Amplify CLI 14.0.0 installs, pins the transformer at 1.8.7.
+  The CLI also pins `aws-cdk-lib` 2.189.1. 2.251.0 is the newest release the transformer compiles
+  with; it writes the same files and has fewer known vulnerabilities.
 - **Feature flags.** The values of upstream's `amplify/cli.json`, among them
   `useSubUsernameForDefaultIdentityClaim: true` and `secondaryKeyAsGSI: true`. Flags the file does
   not set take the CLI's default for existing projects.

@@ -143,10 +143,14 @@ tools/build-lambdas.py --check    # what CI runs: the zips match the sources and
 terraform init -backend=false && terraform test
 ```
 
-The compile tool must stay on `@aws-amplify/graphql-transformer` 1.8.7 with core 2.11.3 and
-`aws-cdk-lib` 2.189.1. A newer transformer generates different resolvers from the same schema; see
+The compile tool must stay on `@aws-amplify/graphql-transformer` 1.8.7 with core 2.11.3. A newer
+transformer generates different resolvers from the same schema; see
 [`lessons-learned.md`](lessons-learned.md#2-the-transformer-version-is-part-of-the-api). A template
-name collision stops the compile.
+name collision stops the compile. `aws-cdk-lib` is at 2.251.0, the newest release 1.8.7 compiles
+with: from 2.252.0 the compile fails with "Could not fetch keySchema". The `overrides` in
+`package.json` put the whole tree on that release and lift `basic-ftp`, `tmp` and `glob` past their
+advisories, which leaves the compiled files unchanged. After any change to these pins, run
+`tools/sync-upstream.sh` and confirm that `git diff` shows no change to `appsync/`.
 
 After a sync, compare upstream's `amplify/backend/function/*/*-cloudformation-template.json` with
 `lambda.tf` for new functions, environment variables and permissions, and `amplify/backend/custom`
