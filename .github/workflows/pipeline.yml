@@ -159,14 +159,16 @@ jobs:
 
   # The version comes from the tags: the next minor version, or the next major one when a merged pull
   # request has the label "breaking". The registry shows README.md, so it ships too.
+  # With no tag yet the first one is 0.1.0, while the module is unproven in a real AWS account.
   check-version:
     name: Release
     if: github.event_name == 'pull_request'
-    uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@955e71439324eece3f638134149ab208cb4a9b5d # v1.15.0
+    uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@3fcc39c1392ae6b43cb7365346ff519e8c5fb59f # v1.17.0
     permissions:
       contents: read
     with:
       version-from-tags: true
+      first-version: "0.1.0"
       release-paths: |
         appsync.tf
         cloudtrail.tf
@@ -199,13 +201,14 @@ jobs:
     name: Release
     if: github.event_name == 'push'
     needs: [check-format, validations, tests, vendored]
-    uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@955e71439324eece3f638134149ab208cb4a9b5d # v1.15.0
+    uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@3fcc39c1392ae6b43cb7365346ff519e8c5fb59f # v1.17.0
     permissions:
       contents: write
       actions: write
       pull-requests: read
     with:
       version-from-tags: true
+      first-version: "0.1.0"
       release-paths: |
         appsync.tf
         cloudtrail.tf
