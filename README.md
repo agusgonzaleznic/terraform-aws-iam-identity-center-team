@@ -271,7 +271,9 @@ It refuses an upstream checkout at any other commit. Run it again whenever an ap
 TEAM hands out access to your AWS accounts, so the account it runs in is as sensitive as the
 organization itself. A security review of this module on 17 December 2026 found the points
 below. The ones the module could fix are fixed, and listed in the
-[next section](#-where-it-differs-from-upstream). These are the ones you have to know about,
+[next section](#-where-it-differs-from-upstream), except one left open until it can be tested in
+a real account: a signed-in user may be able to change their own e-mail attribute in Cognito
+(finding 19 in the [security review](docs/security.md)). These are the ones you have to know about,
 because they come from how TEAM works or from upstream's code, which the module doesn't patch.
 
 **Who is as powerful as an organization administrator.** In the TEAM account, anyone who can do one
@@ -340,7 +342,7 @@ On purpose:
 | Stream records a function can't process | Dropped after three tries | Kept in the dead-letter queue |
 | Event data store | Unencrypted with a key of yours, no termination protection | The module's key, termination protection on (`cloudtrail_termination_protection`) |
 | Pre token generation function | May call the API and gets its ID and URL | Gets neither. Its code uses neither, and the user pool and the API would otherwise depend on each other |
-| Encryption at rest | AWS owned and AWS managed keys; the function log groups aren't encrypted with a key | One customer managed key for everything. Its policy lets a principal of the account use it only through DynamoDB, SNS, SQS, Lambda and CloudWatch Logs |
+| Encryption at rest | AWS owned and AWS managed keys; the function log groups aren't encrypted with a key | One customer managed key for everything. Its policy lets any principal of the account use it through DynamoDB, SNS, SQS and Lambda, and lets CloudWatch Logs and CloudTrail use it. It also gives the account `kms:*`, so a principal whose IAM policy allows KMS actions on the key can use it directly |
 | Log groups | Created by the services, kept for ever. The state machines' group keeps 14 days | Created here, kept for `log_retention_in_days` (365 by default) |
 | Lambda functions | No tracing, no dead-letter queue | X-Ray tracing on, and one encrypted SQS queue for asynchronous invocations that fail every retry |
 | Deletion protection | Off | On for the tables and the user pool (`deletion_protection`) |
@@ -463,7 +465,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_cloudtrail_audit_logs"></a> [cloudtrail\_audit\_logs](#input\_cloudtrail\_audit\_logs) | Management events the TEAM CloudTrail Lake event data store ingests: read\_write, read, write or none. Ignored when cloudtrail\_event\_data\_store\_arn is set. | `string` | `"read_write"` | no |
-| <a name="input_cloudtrail_event_data_store_arn"></a> [cloudtrail\_event\_data\_store\_arn](#input\_cloudtrail\_event\_data\_store\_arn) | ARN of an existing CloudTrail Lake event data store to query for session activity. Null creates one. | `string` | `null` | no |
+| <a name="input_cloudtrail_event_data_store_arn"></a> [cloudtrail\_event\_data\_store\_arn](#input\_cloudtrail\_event\_data\_store\_arn) | ARN of an existing CloudTrail Lake event data store to query for session activity. Null creates one. If the store is encrypted with a customer managed key, that key must let the roles of teamgetLogs and teamqueryLogs use kms:Decrypt and kms:GenerateDataKey: the module grants this only for the store it creates. | `string` | `null` | no |
 | <a name="input_cloudtrail_organization_enabled"></a> [cloudtrail\_organization\_enabled](#input\_cloudtrail\_organization\_enabled) | Collect events from every account in the organization. Needs the account to be the management account or a CloudTrail delegated administrator. | `bool` | `true` | no |
 | <a name="input_cloudtrail_retention_days"></a> [cloudtrail\_retention\_days](#input\_cloudtrail\_retention\_days) | Retention of the event data store this module creates. Upstream uses 7. | `number` | `7` | no |
 | <a name="input_cloudtrail_termination_protection"></a> [cloudtrail\_termination\_protection](#input\_cloudtrail\_termination\_protection) | Protect the event data store this module creates from deletion. It holds the record of what people did with elevated access. Upstream leaves it off. | `bool` | `true` | no |

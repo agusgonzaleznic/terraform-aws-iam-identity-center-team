@@ -187,6 +187,13 @@ run "everything_at_rest_uses_the_module_key" {
     condition     = aws_sns_topic.notifications.kms_master_key_id == aws_kms_key.this.arn && aws_sqs_queue.lambda_dead_letters.kms_master_key_id == aws_kms_key.this.arn
     error_message = "The topic and the dead-letter queue must be encrypted with the module's key."
   }
+
+  assert {
+    condition = alltrue([for f in ["teamgetLogs", "teamqueryLogs"] : anytrue([
+      for s in local.lambda_statements[f] : contains(s.actions, "kms:Decrypt") && contains(s.actions, "kms:GenerateDataKey") && s.resources == [aws_kms_key.this.arn]
+    ])])
+    error_message = "The functions that query the event data store must be able to decrypt with its key."
+  }
 }
 
 run "with_saml_custom_domain_and_machine_auth" {
@@ -229,5 +236,12 @@ run "existing_event_data_store" {
   assert {
     condition     = aws_lambda_function.this["teamqueryLogs"].environment[0].variables.EVENT_DATA_STORE == var.cloudtrail_event_data_store_arn
     error_message = "The log functions must query the event data store passed in."
+  }
+
+  assert {
+    condition = !anytrue(flatten([for f in ["teamgetLogs", "teamqueryLogs"] : [
+      for s in local.lambda_statements[f] : contains(s.actions, "kms:Decrypt")
+    ]]))
+    error_message = "The module must not grant its own key for an event data store passed in."
   }
 }

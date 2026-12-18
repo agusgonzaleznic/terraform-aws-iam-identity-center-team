@@ -60,7 +60,7 @@ variable "cloudtrail_audit_logs" {
 }
 
 variable "cloudtrail_event_data_store_arn" {
-  description = "ARN of an existing CloudTrail Lake event data store to query for session activity. Null creates one."
+  description = "ARN of an existing CloudTrail Lake event data store to query for session activity. Null creates one. If the store is encrypted with a customer managed key, that key must let the roles of teamgetLogs and teamqueryLogs use kms:Decrypt and kms:GenerateDataKey: the module grants this only for the store it creates."
   type        = string
   default     = null
 }

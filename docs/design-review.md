@@ -91,7 +91,8 @@ with a fresh build, because review cannot see inside a zip.
 
 `be6547b` replaced a key that covered only the Step Functions log group with one key for the tables,
 the topic, the queue, the function settings and every log group; `cb7d319` added the event data
-store. The policy follows AWS managed keys: use only through the listed services. The comment in
+store. The policy follows AWS managed keys: any principal of the account may use the key through the
+listed services, and its account statement (`kms:*`) also lets IAM allow direct use. The comment in
 `kms.tf` states that this adds no separation between principals in the account; it gives a key the
 owner controls, audits and can disable.
 

@@ -63,7 +63,8 @@ data "aws_iam_policy_document" "kms" {
   }
 
   # Grants only when an AWS service asks for one on the caller's behalf, as
-  # DynamoDB and Lambda do. Nobody can hand the key to another principal.
+  # DynamoDB and Lambda do. A principal whose IAM policy allows kms:CreateGrant
+  # on this key can still create a grant through the first statement.
   statement {
     sid       = "GrantsForServices"
     actions   = ["kms:CreateGrant"]

@@ -242,8 +242,11 @@ files by hand (README, "Following upstream").
 the key through DynamoDB, SNS, SQS or Lambda (`kms:ViaService`), when its own IAM policy lets it use
 that service's resource. The policy also gives the account `kms:*`, which hands the key to IAM: a
 principal whose IAM policy allows KMS actions on it, such as an administrator, uses it directly. CloudWatch Logs and CloudTrail use it through their
-own service principals, limited to this account's log groups and to this account. `kms:CreateGrant`
-is allowed only when `kms:GrantIsForAWSResource` is true. The comment in `kms.tf` states what the
+own service principals, limited to this account's log groups and to this account. The statement that
+allows `kms:CreateGrant` through the services needs `kms:GrantIsForAWSResource`; the account statement
+still lets IAM allow it directly. The two functions that query the event data store, `teamgetLogs`
+and `teamqueryLogs`, get `kms:Decrypt` and `kms:GenerateDataKey` on the key in their IAM policies,
+because CloudTrail Lake requires them to query an encrypted store. The comment in `kms.tf` states what the
 key does not do: it adds no separation between principals inside the account.
 
 **Roles.**

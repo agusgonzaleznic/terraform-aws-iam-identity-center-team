@@ -125,10 +125,16 @@ so AppSync cannot create a plain one first. **Verified:** by reading `appsync.tf
 the listed services. The event data store used no key of the module and had termination protection
 off.
 
-**Fixed.** `kms:CreateGrant` is in its own statement and needs `kms:GrantIsForAWSResource`, so only
-an AWS service acting for the caller gets a grant. The event data store uses the module's key, and
-`cloudtrail_termination_protection` (default `true`) turns its termination protection on.
-**Verified:** by reading `kms.tf` and `cloudtrail.tf`. LocalStack does not enforce key policies and
+**Fixed.** `kms:CreateGrant` is in its own statement and needs `kms:GrantIsForAWSResource`, so that
+statement gives a grant only to an AWS service acting for the caller. A principal whose IAM policy
+allows `kms:CreateGrant` on the key can still create one through the account's `kms:*` statement.
+The event data store uses the module's key, and `cloudtrail_termination_protection` (default
+`true`) turns its termination protection on. AWS lets a principal query an encrypted store only if
+it may decrypt with its key, so the roles of `teamgetLogs` and `teamqueryLogs` get `kms:Decrypt` and
+`kms:GenerateDataKey` on the key when the module creates the store. The final review on 18 December
+found that grant missing; it was added before the first release.
+**Verified:** by reading `kms.tf`, `cloudtrail.tf` and `lambda.tf`, and the mocked tests assert the
+grant for both functions. LocalStack does not enforce key policies and
 has no CloudTrail Lake. **Not verified:** that the key policy lets every service that needs the key
 use it in AWS.
 
@@ -144,7 +150,8 @@ asserts the single explicit flow, the code flow and both 60-minute lifetimes on 
 ### 10. The default hosted UI domain contained the account ID
 
 **Fixed.** The default prefix is `<name>-` and the first 10 characters of the SHA-256 of the account
-ID. **Verified:** by reading `cognito.tf` only.
+ID. That obscures the ID rather than hiding it: a 12-digit number can be found again from 10 hex
+characters of its unsalted hash by trying them all. **Verified:** by reading `cognito.tf` only.
 
 ### 11. Stream records that failed every retry were dropped
 

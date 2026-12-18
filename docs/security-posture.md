@@ -73,8 +73,9 @@ emulator runs and the mocked tests, not a deployment.
   queries are limited to TEAM's event data store. Function policies name each table's ARN instead
   of upstream's wildcards. The API logging role cannot create a log group.
 - **One customer managed key**, with rotation, for the tables, the topic, the queue, the function
-  settings, every log group and the event data store. Grants only when an AWS service asks on the
-  caller's behalf. The event data store has termination protection by default.
+  settings, every log group and the event data store. Through the services, a grant only when an
+  AWS service asks on the caller's behalf; the account statement (`kms:*`) still lets IAM allow
+  direct use. The event data store has termination protection by default.
 - **Nothing dropped silently.** Stream records that fail every retry, and asynchronous invocations
   that fail, go to an encrypted dead-letter queue.
 - **Retention and protection.** Log groups keep 365 days by default; tables and the user pool have

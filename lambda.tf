@@ -119,6 +119,11 @@ locals {
   iam_stream_read = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"]
   iam_invoke      = ["lambda:Get*", "lambda:List*", "lambda:Invoke*"]
 
+  # CloudTrail Lake lets a principal run queries on, or read the results of, an
+  # encrypted event data store only if it may decrypt with the store's key. The
+  # module knows the key only of the store it creates.
+  iam_event_data_store_key = local.create_event_data_store ? [{ actions = ["kms:Decrypt", "kms:GenerateDataKey"], resources = [aws_kms_key.this.arn] }] : []
+
   # IAM statements per function, beyond logging and API access.
   lambda_statements = {
     team06dbb7fcPreTokenGeneration = [
@@ -168,10 +173,10 @@ locals {
       local.iam_organizations_read,
     ]
     teamgetIdCGroups = [{ actions = ["identitystore:ListGroups", "sso:ListInstances"], resources = ["*"] }]
-    teamgetLogs = [
+    teamgetLogs = concat([
       { actions = local.iam_stream_read, resources = [aws_dynamodb_table.this["sessions"].stream_arn] },
       { actions = ["cloudtrail:DescribeQuery", "cloudtrail:StartQuery", "cloudtrail:GetQueryResults"], resources = [local.event_data_store_arn] },
-    ]
+    ], local.iam_event_data_store_key)
     teamgetMgmtAccountDetails = [local.iam_permission_sets_read]
     teamgetOU                 = [local.iam_organizations_read]
     teamgetOUAccounts = [
@@ -189,7 +194,7 @@ locals {
     teamgetUserPolicy     = [{ actions = local.iam_invoke, resources = [local.lambda_arns["teamgetEntitlement"]] }]
     teamgetUsers          = [{ actions = ["identitystore:ListUsers", "sso:ListInstances"], resources = ["*"] }]
     teaminvalidateOUCache = [{ actions = ["dynamodb:DeleteItem"], resources = [local.table_arns["OUAccountsCache"]] }]
-    teamqueryLogs         = [{ actions = ["cloudtrail:GetQueryResults"], resources = [local.event_data_store_arn] }]
+    teamqueryLogs         = concat([{ actions = ["cloudtrail:GetQueryResults"], resources = [local.event_data_store_arn] }], local.iam_event_data_store_key)
     teamvalidateRequest = [
       { actions = ["dynamodb:GetItem", "dynamodb:Query"], resources = [local.table_arns["Eligibility"]] },
       { actions = ["organizations:ListParents"], resources = ["*"] },
