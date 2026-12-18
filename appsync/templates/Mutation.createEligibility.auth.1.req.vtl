@@ -1,0 +1,41 @@
+## [Start] Authorization Steps. **
+$util.qr($ctx.stash.put("hasAuth", true))
+#set( $inputFields = $util.parseJson($util.toJson($ctx.args.input.keySet())) )
+#set( $isAuthorized = false )
+#set( $allowedFields = [] )
+#if( $util.authType() == "IAM Authorization" )
+  #set( $userArnWithTrailingSlash = "${ctx.identity.userArn}/" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(":assumed-role/${adminRole}/") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #return($util.toJson({}))
+    #end
+  #end
+$util.unauthorized()
+#end
+#if( $util.authType() == "User Pool Authorization" )
+  #if( !$isAuthorized )
+    #set( $staticGroupRoles = [{"claim":"cognito:groups","entity":"Admin","allowedFields":["id","name","type","accounts","ous","permissions","ticketNo","approvalRequired","duration","modifiedBy"],"isAuthorizedOnAllFields":true},{"claim":"scope","entity":"api/admin","allowedFields":["id","name","type","accounts","ous","permissions","ticketNo","approvalRequired","duration","modifiedBy"],"isAuthorizedOnAllFields":true}] )
+    #foreach( $groupRole in $staticGroupRoles )
+      #set( $groupsInToken = $util.defaultIfNull($ctx.identity.claims.get($groupRole.claim), []) )
+      #if( $groupsInToken.contains($groupRole.entity) )
+        #if( $groupRole.isAuthorizedOnAllFields )
+          #set( $isAuthorized = true )
+          #break
+        #else
+          $util.qr($allowedFields.addAll($groupRole.allowedFields))
+        #end
+      #end
+    #end
+  #end
+#end
+#if( !$isAuthorized && $allowedFields.isEmpty() )
+$util.unauthorized()
+#end
+#if( !$isAuthorized )
+  #set( $deniedFields = $util.list.copyAndRemoveAll($inputFields, $allowedFields) )
+  #if( $deniedFields.size() > 0 )
+    $util.error("Unauthorized on ${deniedFields}", "Unauthorized")
+  #end
+#end
+$util.toJson({"version":"2018-05-29","payload":{}})
+## [End] Authorization Steps. **

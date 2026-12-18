@@ -1,0 +1,953 @@
+type requests @aws_iam @aws_cognito_user_pools {
+  id: ID!
+  email: String
+  accountId: String!
+  accountName: String!
+  role: String!
+  roleId: String!
+  startTime: AWSDateTime!
+  duration: String!
+  justification: String
+  status: String
+  comment: String
+  username: String
+  approver: String
+  approverId: String
+  approvers: [String]
+  approver_ids: [String]
+  revoker: String
+  revokerId: String
+  endTime: AWSDateTime
+  ticketNo: String
+  revokeComment: String
+  session_duration: String
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  owner: String
+}
+
+type sessions @aws_iam @aws_cognito_user_pools {
+  id: String!
+  startTime: String
+  endTime: String
+  username: String
+  accountId: String
+  role: String
+  approver_ids: [String]
+  queryId: String
+  expireAt: AWSTimestamp
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  owner: String
+}
+
+type Approvers @aws_iam @aws_cognito_user_pools {
+  id: ID
+  name: String
+  type: String
+  approvers: [String]
+  groupIds: [String]
+  ticketNo: String
+  modifiedBy: String
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+type Settings @aws_iam @aws_cognito_user_pools {
+  id: String
+  duration: String
+  expiry: String
+  comments: Boolean
+  ticketNo: Boolean
+  approval: Boolean
+  modifiedBy: String
+  sesNotificationsEnabled: Boolean
+  snsNotificationsEnabled: Boolean
+  slackNotificationsEnabled: Boolean
+  slackAuditNotificationsChannel: String
+  sesSourceEmail: String
+  sesSourceArn: String
+  slackToken: String
+  teamAdminGroup: String
+  teamAuditorGroup: String
+  useOUCache: Boolean
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+type data @aws_iam @aws_cognito_user_pools {
+  name: String
+  id: String
+}
+
+input DataInput {
+  name: String
+  id: String
+}
+
+type Eligibility @aws_iam @aws_cognito_user_pools {
+  id: ID
+  name: String
+  type: String
+  accounts: [data]
+  ous: [data]
+  permissions: [data]
+  ticketNo: String
+  approvalRequired: Boolean
+  duration: String
+  modifiedBy: String
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+type OUAccountsCache {
+  ou_id: ID!
+  accounts: AWSJSON
+  cached_at: AWSTimestamp
+  ttl: AWSTimestamp
+  status: String
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+type Accounts @aws_iam @aws_cognito_user_pools {
+  name: String!
+  id: String!
+}
+
+type OUAccounts @aws_iam @aws_cognito_user_pools {
+  ouId: String!
+  accounts: [Accounts]
+  cached: Boolean
+}
+
+type OUAccountsBatch @aws_iam @aws_cognito_user_pools {
+  results: [OUAccounts]
+}
+
+type InvalidateCacheResult @aws_cognito_user_pools {
+  invalidated: [String]
+  failed: [String]
+  message: String
+}
+
+type RequestValidationResult @aws_iam @aws_cognito_user_pools {
+  valid: Boolean!
+  reason: String
+}
+
+type Entitlement @aws_iam @aws_cognito_user_pools {
+  accounts: [data]
+  permissions: [data]
+  approvalRequired: Boolean
+  duration: String
+}
+
+input EntitlementInput {
+  accounts: [DataInput]
+  permissions: [DataInput]
+  approvalRequired: Boolean
+  duration: String
+}
+
+type IdCGroups {
+  GroupId: String!
+  DisplayName: String!
+}
+
+type Users {
+  UserName: String!
+  UserId: String!
+}
+
+type Logs {
+  eventName: String
+  eventSource: String
+  eventID: String
+  eventTime: String
+}
+
+type OU {
+  Id: String!
+}
+
+type Groups {
+  groups: [String]
+  userId: String
+  groupIds: [String]
+}
+
+type Members {
+  members: [String]
+}
+
+type Permissions @aws_iam @aws_cognito_user_pools {
+  Name: String!
+  Arn: String!
+  Duration: String
+}
+
+type MgmtPs {
+  permissions: [String]
+}
+
+type Policy @aws_iam @aws_cognito_user_pools {
+  id: String!
+  policy: [Entitlement]
+  username: String!
+}
+
+type OUs @aws_iam @aws_cognito_user_pools {
+  ous: AWSJSON
+}
+
+input PolicyInput {
+  id: String!
+  policy: [EntitlementInput]
+  username: String!
+}
+
+input OUsInput {
+  ous: AWSJSON
+}
+
+type Permission @aws_iam @aws_cognito_user_pools {
+  id: String!
+  permissions: [Permissions]
+}
+
+input PermissionInput {
+  id: String!
+  permissions: [PermissionsInput]
+}
+
+input PermissionsInput {
+  Name: String!
+  Arn: String!
+  Duration: String
+}
+
+type Mutation {
+  createRequests(input: CreateRequestsInput!, condition: ModelRequestsConditionInput): requests @aws_iam @aws_cognito_user_pools
+  updateRequests(input: UpdateRequestsInput!, condition: ModelRequestsConditionInput): requests @aws_iam @aws_cognito_user_pools
+  deleteRequests(input: DeleteRequestsInput!, condition: ModelRequestsConditionInput): requests @aws_iam @aws_cognito_user_pools
+  createSessions(input: CreateSessionsInput!, condition: ModelSessionsConditionInput): sessions @aws_iam @aws_cognito_user_pools
+  updateSessions(input: UpdateSessionsInput!, condition: ModelSessionsConditionInput): sessions @aws_iam @aws_cognito_user_pools
+  deleteSessions(input: DeleteSessionsInput!, condition: ModelSessionsConditionInput): sessions @aws_iam @aws_cognito_user_pools
+  createApprovers(input: CreateApproversInput!, condition: ModelApproversConditionInput): Approvers @aws_iam @aws_cognito_user_pools
+  updateApprovers(input: UpdateApproversInput!, condition: ModelApproversConditionInput): Approvers @aws_iam @aws_cognito_user_pools
+  deleteApprovers(input: DeleteApproversInput!, condition: ModelApproversConditionInput): Approvers @aws_iam @aws_cognito_user_pools
+  createSettings(input: CreateSettingsInput!, condition: ModelSettingsConditionInput): Settings @aws_iam @aws_cognito_user_pools
+  updateSettings(input: UpdateSettingsInput!, condition: ModelSettingsConditionInput): Settings @aws_iam @aws_cognito_user_pools
+  deleteSettings(input: DeleteSettingsInput!, condition: ModelSettingsConditionInput): Settings @aws_iam @aws_cognito_user_pools
+  createEligibility(input: CreateEligibilityInput!, condition: ModelEligibilityConditionInput): Eligibility @aws_iam @aws_cognito_user_pools
+  updateEligibility(input: UpdateEligibilityInput!, condition: ModelEligibilityConditionInput): Eligibility @aws_iam @aws_cognito_user_pools
+  deleteEligibility(input: DeleteEligibilityInput!, condition: ModelEligibilityConditionInput): Eligibility @aws_iam @aws_cognito_user_pools
+  publishPolicy(result: PolicyInput): Policy @aws_iam @aws_cognito_user_pools
+  publishOUs(result: OUsInput): OUs @aws_iam @aws_cognito_user_pools
+  publishPermissions(result: PermissionInput): Permission @aws_iam @aws_cognito_user_pools
+  invalidateOUCache(ouIds: [String]!): InvalidateCacheResult @aws_iam @aws_cognito_user_pools
+  validateRequest(accountId: String!, roleId: String!, userId: String!, groupIds: [String]!): RequestValidationResult @aws_iam @aws_cognito_user_pools
+}
+
+type Subscription {
+  onCreateApprovers(filter: ModelSubscriptionApproversFilterInput): Approvers @aws_subscribe(mutations: ["createApprovers"]) @aws_iam @aws_cognito_user_pools
+  onUpdateApprovers(filter: ModelSubscriptionApproversFilterInput): Approvers @aws_subscribe(mutations: ["updateApprovers"]) @aws_iam @aws_cognito_user_pools
+  onDeleteApprovers(filter: ModelSubscriptionApproversFilterInput): Approvers @aws_subscribe(mutations: ["deleteApprovers"]) @aws_iam @aws_cognito_user_pools
+  onCreateSettings(filter: ModelSubscriptionSettingsFilterInput): Settings @aws_subscribe(mutations: ["createSettings"]) @aws_iam @aws_cognito_user_pools
+  onUpdateSettings(filter: ModelSubscriptionSettingsFilterInput): Settings @aws_subscribe(mutations: ["updateSettings"]) @aws_iam @aws_cognito_user_pools
+  onDeleteSettings(filter: ModelSubscriptionSettingsFilterInput): Settings @aws_subscribe(mutations: ["deleteSettings"]) @aws_iam @aws_cognito_user_pools
+  onCreateEligibility(filter: ModelSubscriptionEligibilityFilterInput): Eligibility @aws_subscribe(mutations: ["createEligibility"]) @aws_iam @aws_cognito_user_pools
+  onUpdateEligibility(filter: ModelSubscriptionEligibilityFilterInput): Eligibility @aws_subscribe(mutations: ["updateEligibility"]) @aws_iam @aws_cognito_user_pools
+  onDeleteEligibility(filter: ModelSubscriptionEligibilityFilterInput): Eligibility @aws_subscribe(mutations: ["deleteEligibility"]) @aws_iam @aws_cognito_user_pools
+  onUpdateRequests: requests @aws_subscribe(mutations: ["updateRequests"]) @aws_iam @aws_cognito_user_pools
+  onCreateRequests: requests @aws_subscribe(mutations: ["createRequests"]) @aws_iam @aws_cognito_user_pools
+  onUpdateSessions(id: String): sessions @aws_subscribe(mutations: ["updateSessions"]) @aws_iam @aws_cognito_user_pools
+  onPublishPolicy: Policy @aws_subscribe(mutations: ["publishPolicy"]) @aws_iam @aws_cognito_user_pools
+  onPublishOUs: OUs @aws_subscribe(mutations: ["publishOUs"]) @aws_iam @aws_cognito_user_pools
+  onPublishPermissions: Permission @aws_subscribe(mutations: ["publishPermissions"]) @aws_iam @aws_cognito_user_pools
+}
+
+type Query {
+  getRequests(id: ID!): requests @aws_iam @aws_cognito_user_pools
+  listRequests(filter: ModelRequestsFilterInput, limit: Int, nextToken: String): ModelRequestsConnection @aws_iam @aws_cognito_user_pools
+  requestByEmailAndStatus(email: String!, status: ModelStringKeyConditionInput, sortDirection: ModelSortDirection, filter: ModelrequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
+  requestByStatus(status: String!, sortDirection: ModelSortDirection, filter: ModelrequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
+  requestByApproverAndStatus(approverId: String!, status: ModelStringKeyConditionInput, sortDirection: ModelSortDirection, filter: ModelrequestsFilterInput, limit: Int, nextToken: String): ModelrequestsConnection @aws_iam @aws_cognito_user_pools
+  getSessions(id: ID!): sessions @aws_iam @aws_cognito_user_pools
+  listSessions(filter: ModelSessionsFilterInput, limit: Int, nextToken: String): ModelSessionsConnection @aws_iam @aws_cognito_user_pools
+  getApprovers(id: ID!): Approvers @aws_iam @aws_cognito_user_pools
+  listApprovers(filter: ModelApproversFilterInput, limit: Int, nextToken: String): ModelApproversConnection @aws_iam @aws_cognito_user_pools
+  getSettings(id: ID!): Settings @aws_iam @aws_cognito_user_pools
+  listSettings(filter: ModelSettingsFilterInput, limit: Int, nextToken: String): ModelSettingsConnection @aws_iam @aws_cognito_user_pools
+  getEligibility(id: ID!): Eligibility @aws_iam @aws_cognito_user_pools
+  listEligibilities(filter: ModelEligibilityFilterInput, limit: Int, nextToken: String): ModelEligibilityConnection @aws_iam @aws_cognito_user_pools
+  getAccounts: [Accounts] @aws_iam @aws_cognito_user_pools
+  getOUs: String @aws_iam @aws_cognito_user_pools
+  getOU(id: String): OU @aws_iam @aws_cognito_user_pools
+  getPermissions: Permission @aws_iam @aws_cognito_user_pools
+  getMgmtPermissions: MgmtPs @aws_iam @aws_cognito_user_pools
+  getIdCGroups: [IdCGroups] @aws_iam @aws_cognito_user_pools
+  getUsers: [Users] @aws_iam @aws_cognito_user_pools
+  getLogs(queryId: String): [Logs] @aws_iam @aws_cognito_user_pools
+  getUserPolicy(userId: String, groupIds: [String]): Policy @aws_iam @aws_cognito_user_pools
+  listGroups(groupIds: [String]): Members @aws_iam @aws_cognito_user_pools
+  updateRequestData: requests @aws_iam @aws_cognito_user_pools
+  validateRequest(accountId: String!, roleId: String!, userId: String!, groupIds: [String]!): RequestValidationResult @aws_iam @aws_cognito_user_pools
+  getOUAccounts(ouIds: [String]!): OUAccountsBatch @aws_iam @aws_cognito_user_pools
+}
+
+input ModelStringInput {
+  ne: String
+  eq: String
+  le: String
+  lt: String
+  ge: String
+  gt: String
+  contains: String
+  notContains: String
+  between: [String]
+  beginsWith: String
+  attributeExists: Boolean
+  attributeType: ModelAttributeTypes
+  size: ModelSizeInput
+}
+
+input ModelIntInput {
+  ne: Int
+  eq: Int
+  le: Int
+  lt: Int
+  ge: Int
+  gt: Int
+  between: [Int]
+  attributeExists: Boolean
+  attributeType: ModelAttributeTypes
+}
+
+input ModelFloatInput {
+  ne: Float
+  eq: Float
+  le: Float
+  lt: Float
+  ge: Float
+  gt: Float
+  between: [Float]
+  attributeExists: Boolean
+  attributeType: ModelAttributeTypes
+}
+
+input ModelBooleanInput {
+  ne: Boolean
+  eq: Boolean
+  attributeExists: Boolean
+  attributeType: ModelAttributeTypes
+}
+
+input ModelIDInput {
+  ne: ID
+  eq: ID
+  le: ID
+  lt: ID
+  ge: ID
+  gt: ID
+  contains: ID
+  notContains: ID
+  between: [ID]
+  beginsWith: ID
+  attributeExists: Boolean
+  attributeType: ModelAttributeTypes
+  size: ModelSizeInput
+}
+
+input ModelSubscriptionStringInput {
+  ne: String
+  eq: String
+  le: String
+  lt: String
+  ge: String
+  gt: String
+  contains: String
+  notContains: String
+  between: [String]
+  beginsWith: String
+  in: [String]
+  notIn: [String]
+}
+
+input ModelSubscriptionIntInput {
+  ne: Int
+  eq: Int
+  le: Int
+  lt: Int
+  ge: Int
+  gt: Int
+  between: [Int]
+  in: [Int]
+  notIn: [Int]
+}
+
+input ModelSubscriptionFloatInput {
+  ne: Float
+  eq: Float
+  le: Float
+  lt: Float
+  ge: Float
+  gt: Float
+  between: [Float]
+  in: [Float]
+  notIn: [Float]
+}
+
+input ModelSubscriptionBooleanInput {
+  ne: Boolean
+  eq: Boolean
+}
+
+input ModelSubscriptionIDInput {
+  ne: ID
+  eq: ID
+  le: ID
+  lt: ID
+  ge: ID
+  gt: ID
+  contains: ID
+  notContains: ID
+  between: [ID]
+  beginsWith: ID
+  in: [ID]
+  notIn: [ID]
+}
+
+enum ModelAttributeTypes {
+  binary
+  binarySet
+  bool
+  list
+  map
+  number
+  numberSet
+  string
+  stringSet
+  _null
+}
+
+input ModelSizeInput {
+  ne: Int
+  eq: Int
+  le: Int
+  lt: Int
+  ge: Int
+  gt: Int
+  between: [Int]
+}
+
+enum ModelSortDirection {
+  ASC
+  DESC
+}
+
+type ModelRequestsConnection @aws_iam @aws_cognito_user_pools {
+  items: [requests]!
+  nextToken: String
+}
+
+input ModelRequestsFilterInput {
+  id: ModelIDInput
+  email: ModelStringInput
+  accountId: ModelStringInput
+  accountName: ModelStringInput
+  role: ModelStringInput
+  roleId: ModelStringInput
+  startTime: ModelStringInput
+  duration: ModelStringInput
+  justification: ModelStringInput
+  status: ModelStringInput
+  comment: ModelStringInput
+  username: ModelStringInput
+  approver: ModelStringInput
+  approverId: ModelStringInput
+  approvers: ModelStringInput
+  approver_ids: ModelStringInput
+  revoker: ModelStringInput
+  revokerId: ModelStringInput
+  endTime: ModelStringInput
+  ticketNo: ModelStringInput
+  revokeComment: ModelStringInput
+  session_duration: ModelStringInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  and: [ModelRequestsFilterInput]
+  or: [ModelRequestsFilterInput]
+  not: ModelRequestsFilterInput
+  owner: ModelStringInput
+}
+
+input ModelRequestsConditionInput {
+  email: ModelStringInput
+  accountId: ModelStringInput
+  accountName: ModelStringInput
+  role: ModelStringInput
+  roleId: ModelStringInput
+  startTime: ModelStringInput
+  duration: ModelStringInput
+  justification: ModelStringInput
+  status: ModelStringInput
+  comment: ModelStringInput
+  username: ModelStringInput
+  approver: ModelStringInput
+  approverId: ModelStringInput
+  approvers: ModelStringInput
+  approver_ids: ModelStringInput
+  revoker: ModelStringInput
+  revokerId: ModelStringInput
+  endTime: ModelStringInput
+  ticketNo: ModelStringInput
+  revokeComment: ModelStringInput
+  session_duration: ModelStringInput
+  and: [ModelRequestsConditionInput]
+  or: [ModelRequestsConditionInput]
+  not: ModelRequestsConditionInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  owner: ModelStringInput
+}
+
+input CreateRequestsInput {
+  id: ID
+  email: String
+  accountId: String!
+  accountName: String!
+  role: String!
+  roleId: String!
+  startTime: AWSDateTime!
+  duration: String!
+  justification: String
+  status: String
+  comment: String
+  username: String
+  approver: String
+  approverId: String
+  approvers: [String]
+  approver_ids: [String]
+  revoker: String
+  revokerId: String
+  endTime: AWSDateTime
+  ticketNo: String
+  revokeComment: String
+  session_duration: String
+}
+
+input UpdateRequestsInput {
+  id: ID!
+  email: String
+  accountId: String
+  accountName: String
+  role: String
+  roleId: String
+  startTime: AWSDateTime
+  duration: String
+  justification: String
+  status: String
+  comment: String
+  username: String
+  approver: String
+  approverId: String
+  approvers: [String]
+  approver_ids: [String]
+  revoker: String
+  revokerId: String
+  endTime: AWSDateTime
+  ticketNo: String
+  revokeComment: String
+  session_duration: String
+}
+
+input DeleteRequestsInput {
+  id: ID!
+}
+
+type ModelSessionsConnection @aws_iam @aws_cognito_user_pools {
+  items: [sessions]!
+  nextToken: String
+}
+
+input ModelSessionsFilterInput {
+  id: ModelStringInput
+  startTime: ModelStringInput
+  endTime: ModelStringInput
+  username: ModelStringInput
+  accountId: ModelStringInput
+  role: ModelStringInput
+  approver_ids: ModelStringInput
+  queryId: ModelStringInput
+  expireAt: ModelIntInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  and: [ModelSessionsFilterInput]
+  or: [ModelSessionsFilterInput]
+  not: ModelSessionsFilterInput
+  owner: ModelStringInput
+}
+
+input ModelSessionsConditionInput {
+  id: ModelStringInput
+  startTime: ModelStringInput
+  endTime: ModelStringInput
+  username: ModelStringInput
+  accountId: ModelStringInput
+  role: ModelStringInput
+  approver_ids: ModelStringInput
+  queryId: ModelStringInput
+  expireAt: ModelIntInput
+  and: [ModelSessionsConditionInput]
+  or: [ModelSessionsConditionInput]
+  not: ModelSessionsConditionInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  owner: ModelStringInput
+}
+
+input CreateSessionsInput {
+  id: String
+  startTime: String
+  endTime: String
+  username: String
+  accountId: String
+  role: String
+  approver_ids: [String]
+  queryId: String
+  expireAt: AWSTimestamp
+}
+
+input UpdateSessionsInput {
+  id: String!
+  startTime: String
+  endTime: String
+  username: String
+  accountId: String
+  role: String
+  approver_ids: [String]
+  queryId: String
+  expireAt: AWSTimestamp
+}
+
+input DeleteSessionsInput {
+  id: ID!
+}
+
+type ModelApproversConnection @aws_iam @aws_cognito_user_pools {
+  items: [Approvers]!
+  nextToken: String
+}
+
+input ModelApproversFilterInput {
+  id: ModelIDInput
+  name: ModelStringInput
+  type: ModelStringInput
+  approvers: ModelStringInput
+  groupIds: ModelStringInput
+  ticketNo: ModelStringInput
+  modifiedBy: ModelStringInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  and: [ModelApproversFilterInput]
+  or: [ModelApproversFilterInput]
+  not: ModelApproversFilterInput
+}
+
+input ModelApproversConditionInput {
+  name: ModelStringInput
+  type: ModelStringInput
+  approvers: ModelStringInput
+  groupIds: ModelStringInput
+  ticketNo: ModelStringInput
+  modifiedBy: ModelStringInput
+  and: [ModelApproversConditionInput]
+  or: [ModelApproversConditionInput]
+  not: ModelApproversConditionInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+}
+
+input CreateApproversInput {
+  id: ID
+  name: String
+  type: String
+  approvers: [String]
+  groupIds: [String]
+  ticketNo: String
+  modifiedBy: String
+}
+
+input UpdateApproversInput {
+  id: ID!
+  name: String
+  type: String
+  approvers: [String]
+  groupIds: [String]
+  ticketNo: String
+  modifiedBy: String
+}
+
+input DeleteApproversInput {
+  id: ID!
+}
+
+input ModelSubscriptionApproversFilterInput {
+  id: ModelSubscriptionIDInput
+  name: ModelSubscriptionStringInput
+  type: ModelSubscriptionStringInput
+  approvers: ModelSubscriptionStringInput
+  groupIds: ModelSubscriptionStringInput
+  ticketNo: ModelSubscriptionStringInput
+  modifiedBy: ModelSubscriptionStringInput
+  createdAt: ModelSubscriptionStringInput
+  updatedAt: ModelSubscriptionStringInput
+  and: [ModelSubscriptionApproversFilterInput]
+  or: [ModelSubscriptionApproversFilterInput]
+}
+
+type ModelSettingsConnection @aws_iam @aws_cognito_user_pools {
+  items: [Settings]!
+  nextToken: String
+}
+
+input ModelSettingsFilterInput {
+  id: ModelStringInput
+  duration: ModelStringInput
+  expiry: ModelStringInput
+  comments: ModelBooleanInput
+  ticketNo: ModelBooleanInput
+  approval: ModelBooleanInput
+  modifiedBy: ModelStringInput
+  sesNotificationsEnabled: ModelBooleanInput
+  snsNotificationsEnabled: ModelBooleanInput
+  slackNotificationsEnabled: ModelBooleanInput
+  slackAuditNotificationsChannel: ModelStringInput
+  sesSourceEmail: ModelStringInput
+  sesSourceArn: ModelStringInput
+  slackToken: ModelStringInput
+  teamAdminGroup: ModelStringInput
+  teamAuditorGroup: ModelStringInput
+  useOUCache: ModelBooleanInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  and: [ModelSettingsFilterInput]
+  or: [ModelSettingsFilterInput]
+  not: ModelSettingsFilterInput
+}
+
+input ModelSettingsConditionInput {
+  id: ModelStringInput
+  duration: ModelStringInput
+  expiry: ModelStringInput
+  comments: ModelBooleanInput
+  ticketNo: ModelBooleanInput
+  approval: ModelBooleanInput
+  modifiedBy: ModelStringInput
+  sesNotificationsEnabled: ModelBooleanInput
+  snsNotificationsEnabled: ModelBooleanInput
+  slackNotificationsEnabled: ModelBooleanInput
+  slackAuditNotificationsChannel: ModelStringInput
+  sesSourceEmail: ModelStringInput
+  sesSourceArn: ModelStringInput
+  slackToken: ModelStringInput
+  teamAdminGroup: ModelStringInput
+  teamAuditorGroup: ModelStringInput
+  useOUCache: ModelBooleanInput
+  and: [ModelSettingsConditionInput]
+  or: [ModelSettingsConditionInput]
+  not: ModelSettingsConditionInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+}
+
+input CreateSettingsInput {
+  id: String
+  duration: String
+  expiry: String
+  comments: Boolean
+  ticketNo: Boolean
+  approval: Boolean
+  modifiedBy: String
+  sesNotificationsEnabled: Boolean
+  snsNotificationsEnabled: Boolean
+  slackNotificationsEnabled: Boolean
+  slackAuditNotificationsChannel: String
+  sesSourceEmail: String
+  sesSourceArn: String
+  slackToken: String
+  teamAdminGroup: String
+  teamAuditorGroup: String
+  useOUCache: Boolean
+}
+
+input UpdateSettingsInput {
+  id: String!
+  duration: String
+  expiry: String
+  comments: Boolean
+  ticketNo: Boolean
+  approval: Boolean
+  modifiedBy: String
+  sesNotificationsEnabled: Boolean
+  snsNotificationsEnabled: Boolean
+  slackNotificationsEnabled: Boolean
+  slackAuditNotificationsChannel: String
+  sesSourceEmail: String
+  sesSourceArn: String
+  slackToken: String
+  teamAdminGroup: String
+  teamAuditorGroup: String
+  useOUCache: Boolean
+}
+
+input DeleteSettingsInput {
+  id: ID!
+}
+
+input ModelSubscriptionSettingsFilterInput {
+  id: ModelSubscriptionStringInput
+  duration: ModelSubscriptionStringInput
+  expiry: ModelSubscriptionStringInput
+  comments: ModelSubscriptionBooleanInput
+  ticketNo: ModelSubscriptionBooleanInput
+  approval: ModelSubscriptionBooleanInput
+  modifiedBy: ModelSubscriptionStringInput
+  sesNotificationsEnabled: ModelSubscriptionBooleanInput
+  snsNotificationsEnabled: ModelSubscriptionBooleanInput
+  slackNotificationsEnabled: ModelSubscriptionBooleanInput
+  slackAuditNotificationsChannel: ModelSubscriptionStringInput
+  sesSourceEmail: ModelSubscriptionStringInput
+  sesSourceArn: ModelSubscriptionStringInput
+  slackToken: ModelSubscriptionStringInput
+  teamAdminGroup: ModelSubscriptionStringInput
+  teamAuditorGroup: ModelSubscriptionStringInput
+  useOUCache: ModelSubscriptionBooleanInput
+  createdAt: ModelSubscriptionStringInput
+  updatedAt: ModelSubscriptionStringInput
+  and: [ModelSubscriptionSettingsFilterInput]
+  or: [ModelSubscriptionSettingsFilterInput]
+}
+
+type ModelEligibilityConnection @aws_iam @aws_cognito_user_pools {
+  items: [Eligibility]!
+  nextToken: String
+}
+
+input ModelEligibilityFilterInput {
+  id: ModelIDInput
+  name: ModelStringInput
+  type: ModelStringInput
+  ticketNo: ModelStringInput
+  approvalRequired: ModelBooleanInput
+  duration: ModelStringInput
+  modifiedBy: ModelStringInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+  and: [ModelEligibilityFilterInput]
+  or: [ModelEligibilityFilterInput]
+  not: ModelEligibilityFilterInput
+}
+
+input ModelEligibilityConditionInput {
+  name: ModelStringInput
+  type: ModelStringInput
+  ticketNo: ModelStringInput
+  approvalRequired: ModelBooleanInput
+  duration: ModelStringInput
+  modifiedBy: ModelStringInput
+  and: [ModelEligibilityConditionInput]
+  or: [ModelEligibilityConditionInput]
+  not: ModelEligibilityConditionInput
+  createdAt: ModelStringInput
+  updatedAt: ModelStringInput
+}
+
+input CreateEligibilityInput {
+  id: ID
+  name: String
+  type: String
+  accounts: [DataInput]
+  ous: [DataInput]
+  permissions: [DataInput]
+  ticketNo: String
+  approvalRequired: Boolean
+  duration: String
+  modifiedBy: String
+}
+
+input UpdateEligibilityInput {
+  id: ID!
+  name: String
+  type: String
+  accounts: [DataInput]
+  ous: [DataInput]
+  permissions: [DataInput]
+  ticketNo: String
+  approvalRequired: Boolean
+  duration: String
+  modifiedBy: String
+}
+
+input DeleteEligibilityInput {
+  id: ID!
+}
+
+input ModelSubscriptionEligibilityFilterInput {
+  id: ModelSubscriptionIDInput
+  name: ModelSubscriptionStringInput
+  type: ModelSubscriptionStringInput
+  ticketNo: ModelSubscriptionStringInput
+  approvalRequired: ModelSubscriptionBooleanInput
+  duration: ModelSubscriptionStringInput
+  modifiedBy: ModelSubscriptionStringInput
+  createdAt: ModelSubscriptionStringInput
+  updatedAt: ModelSubscriptionStringInput
+  and: [ModelSubscriptionEligibilityFilterInput]
+  or: [ModelSubscriptionEligibilityFilterInput]
+}
+
+input ModelrequestsFilterInput {
+  id: ModelIDInput
+  email: ModelStringInput
+  accountId: ModelStringInput
+  accountName: ModelStringInput
+  role: ModelStringInput
+  roleId: ModelStringInput
+  startTime: ModelStringInput
+  duration: ModelStringInput
+  justification: ModelStringInput
+  status: ModelStringInput
+  comment: ModelStringInput
+  username: ModelStringInput
+  approver: ModelStringInput
+  approverId: ModelStringInput
+  approvers: ModelStringInput
+  approver_ids: ModelStringInput
+  revoker: ModelStringInput
+  revokerId: ModelStringInput
+  endTime: ModelStringInput
+  ticketNo: ModelStringInput
+  revokeComment: ModelStringInput
+  session_duration: ModelStringInput
+  and: [ModelrequestsFilterInput]
+  or: [ModelrequestsFilterInput]
+  not: ModelrequestsFilterInput
+}
+
+type ModelrequestsConnection @aws_iam @aws_cognito_user_pools {
+  items: [requests]!
+  nextToken: String
+}
+
+input ModelStringKeyConditionInput {
+  eq: String
+  le: String
+  lt: String
+  ge: String
+  gt: String
+  between: [String]
+  beginsWith: String
+}

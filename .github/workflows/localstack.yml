@@ -1,0 +1,115 @@
+# Applies the whole module to LocalStack with Terratest and checks what was created, with Terraform
+# and with OpenTofu, on every pull request and every push to main. This is the only check that sends
+# the module's requests to something that answers like AWS: the mocked tests in pipeline.yml never
+# leave the runner.
+#
+# It needs the LocalStack image with the paid services, because Cognito, AppSync and Amplify are not
+# in the free one. The auth token is the repository secret LOCALSTACK_TOKEN. A pull request from a
+# fork or from Dependabot gets no secrets, so there the jobs say so and pass without running.
+#
+# LocalStack does not emulate CloudTrail Lake, so the event data store is the one resource this run
+# never creates. Nothing here touches an AWS account.
+
+name: LocalStack / Terratest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The versions in mise.toml. Bumped automatically by Renovate/Dependabot.
+  TERRAFORM_VERSION: "1.17.3"
+  TOFU_VERSION: "1.13.11"
+  # Pinned by digest: the tag alone can be moved.
+  LOCALSTACK_IMAGE: "localstack/localstack-pro:2026.12.0@sha256:f059040ff2411b452c1970e7f2ec4cb6e790e3db1b983031f8776018d770042e"
+
+jobs:
+  terratest:
+    name: ${{ matrix.tool }} · apply to LocalStack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [terraform, tofu]
+    steps:
+      # Only the two steps that need the token get it. The actions, Terraform and the tests never
+      # see it.
+      - name: Check for the LocalStack token
+        id: token
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_TOKEN }}
+        run: |
+          if [ -n "$LOCALSTACK_AUTH_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No LOCALSTACK_TOKEN secret in this run (a fork or Dependabot pull request gets none), so the LocalStack tests did not run."
+          fi
+
+      - name: Checkout repository
+        if: steps.token.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        if: steps.token.outputs.present == 'true' && matrix.tool == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Setup OpenTofu
+        if: steps.token.outputs.present == 'true' && matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
+      - name: Setup Go
+        if: steps.token.outputs.present == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: test/go.mod
+          cache-dependency-path: test/go.sum
+
+      - name: Start LocalStack
+        if: steps.token.outputs.present == 'true'
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_TOKEN }}
+        run: |
+          # LocalStack needs the Docker socket even to create a Lambda function.
+          docker run -d --name localstack -p 4566:4566 -e LOCALSTACK_AUTH_TOKEN \
+            -v /var/run/docker.sock:/var/run/docker.sock "$LOCALSTACK_IMAGE"
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4566/_localstack/health >/dev/null; then
+              echo "LocalStack is ready"; exit 0
+            fi
+            echo "Waiting for LocalStack... ($i)"; sleep 5
+          done
+          echo "LocalStack did not become ready in time" >&2
+          docker logs localstack | tail -50
+          exit 1
+
+      - name: Apply the module and check it
+        if: steps.token.outputs.present == 'true'
+        env:
+          TERRAFORM_BINARY: ${{ matrix.tool }}
+        run: go test -v -count=1 -timeout 40m ./...
+        working-directory: test
+
+      - name: LocalStack log
+        if: failure() && steps.token.outputs.present == 'true'
+        run: docker logs localstack 2>&1 | tail -200

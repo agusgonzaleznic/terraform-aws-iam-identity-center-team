@@ -1,0 +1,20 @@
+## [Start] Authorization Steps. **
+$util.qr($ctx.stash.put("hasAuth", true))
+#set( $isAuthorized = false )
+#if( $util.authType() == "IAM Authorization" )
+  #set( $userArnWithTrailingSlash = "${ctx.identity.userArn}/" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(":assumed-role/${adminRole}/") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #return($util.toJson({}))
+    #end
+  #end
+$util.unauthorized()
+#end
+#if( $util.authType() == "User Pool Authorization" )
+
+#end
+#if( !$isAuthorized )
+$util.unauthorized()
+#end
+$util.toJson({"version":"2018-05-29","payload":{}})
+## [End] Authorization Steps. **
