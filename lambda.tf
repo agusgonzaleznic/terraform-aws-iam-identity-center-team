@@ -1,10 +1,12 @@
 # The Lambda functions of the upstream Amplify backend, deployed from the zips
 # in lambda/dist/ (built by tools/build-lambdas.py from lambda/src/).
 #
-# Settings follow each function's upstream CloudFormation template. Two things
+# Settings follow each function's upstream CloudFormation template. Three things
 # differ on purpose: IAM statements name the exact tables instead of upstream's
-# "table/Settings-*" style wildcards, and each function gets a log group with a
-# retention period. On top of upstream, the functions get tracing, a dead-letter
+# "table/Settings-*" style wildcards, each function gets a log group with a
+# retention period, and the three Node.js functions run nodejs24.x where upstream
+# has nodejs22.x (deprecated on 30 May 2027; their handlers are all async, which
+# Node.js 24 requires). On top of upstream, the functions get tracing, a dead-letter
 # queue and environment variables encrypted with the module's key.
 
 locals {
@@ -19,11 +21,11 @@ locals {
     teamNotifications              = { short_name = "Notifications", runtime = "python3.13", handler = "index.lambda_handler", timeout = 120, api_access = [] }
     teamPublishOUs                 = { short_name = "PublishOUs", runtime = "python3.13", handler = "index.handler", timeout = 300, api_access = ["Query", "Mutation"] }
     teamRouter                     = { short_name = "Router", runtime = "python3.13", handler = "index.handler", timeout = 120, api_access = ["Query", "Mutation", "Subscription"] }
-    teamStatus                     = { short_name = "Status", runtime = "nodejs22.x", handler = "index.handler", timeout = 25, api_access = ["Query", "Mutation", "Subscription"] }
+    teamStatus                     = { short_name = "Status", runtime = "nodejs24.x", handler = "index.handler", timeout = 25, api_access = ["Query", "Mutation", "Subscription"] }
     teamgetAccounts                = { short_name = "getAccounts", runtime = "python3.13", handler = "index.handler", timeout = 120, api_access = [] }
     teamgetEntitlement             = { short_name = "getEntitlement", runtime = "python3.13", handler = "index.handler", timeout = 300, api_access = ["Query", "Mutation", "Subscription"] }
     teamgetIdCGroups               = { short_name = "getIdCGroups", runtime = "python3.13", handler = "index.handler", timeout = 120, api_access = [] }
-    teamgetLogs                    = { short_name = "getLogs", runtime = "nodejs22.x", handler = "index.handler", timeout = 250, api_access = ["Query", "Mutation", "Subscription"] }
+    teamgetLogs                    = { short_name = "getLogs", runtime = "nodejs24.x", handler = "index.handler", timeout = 250, api_access = ["Query", "Mutation", "Subscription"] }
     teamgetMgmtAccountDetails      = { short_name = "getMgmtAccountDetails", runtime = "python3.13", handler = "index.handler", timeout = 25, api_access = [] }
     teamgetOU                      = { short_name = "getOU", runtime = "python3.13", handler = "index.handler", timeout = 120, api_access = [] }
     teamgetOUAccounts              = { short_name = "getOUAccounts", runtime = "python3.13", handler = "index.handler", timeout = 30, api_access = [] }
@@ -32,7 +34,7 @@ locals {
     teamgetUserPolicy              = { short_name = "getUserPolicy", runtime = "python3.13", handler = "index.handler", timeout = 25, api_access = [] }
     teamgetUsers                   = { short_name = "getUsers", runtime = "python3.13", handler = "index.handler", timeout = 120, api_access = ["Query"] }
     teaminvalidateOUCache          = { short_name = "invalidateOUCache", runtime = "python3.13", handler = "index.handler", timeout = 30, api_access = [] }
-    teamqueryLogs                  = { short_name = "queryLogs", runtime = "nodejs22.x", handler = "index.handler", timeout = 250, api_access = [] }
+    teamqueryLogs                  = { short_name = "queryLogs", runtime = "nodejs24.x", handler = "index.handler", timeout = 250, api_access = [] }
     teamvalidateRequest            = { short_name = "validateRequest", runtime = "python3.13", handler = "index.handler", timeout = 30, api_access = [] }
   }
 
