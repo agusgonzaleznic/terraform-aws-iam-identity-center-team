@@ -273,7 +273,9 @@ organization itself. A security review of this module on 17 December 2026 found 
 below. The ones the module could fix are fixed, and listed in the
 [next section](#-where-it-differs-from-upstream), except one left open until it can be tested in
 a real account: a signed-in user may be able to change their own e-mail attribute in Cognito
-(finding 19 in the [security review](docs/security.md)). These are the ones you have to know about,
+(finding 19 in the
+[security review](https://github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/blob/main/docs/security.md#19-users-may-be-able-to-change-their-own-e-mail-attribute)).
+These are the ones you have to know about,
 because they come from how TEAM works or from upstream's code, which the module doesn't patch.
 
 **Who is as powerful as an organization administrator.** In the TEAM account, anyone who can do one
