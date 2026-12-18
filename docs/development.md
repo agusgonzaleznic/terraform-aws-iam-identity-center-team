@@ -173,10 +173,14 @@ Renovate configuration is also present.
 | `localstack.yml` | `<tool> · apply to LocalStack` (2 jobs) | The Terratest suite, with each tool |
 | `markdown-lint.yml` | Markdown / markdownlint | Every Markdown file, with the shared rules of github-reusable-workflows v1.17.0 |
 
-`localstack.yml` reads the auth token from a repository secret, and gives it only to the step that
-checks for it and the step that starts LocalStack. A pull request from a fork or from Dependabot
-gets no secrets; there the jobs post a notice and pass without running. The LocalStack image is
-pinned by digest.
+`localstack.yml` reads the auth token from the secret `LOCALSTACK_TOKEN`, and gives it only to the
+step that checks for it and the step that starts LocalStack. The secret is stored twice, as an
+Actions secret and as a Dependabot secret, because a Dependabot pull request gets only Dependabot
+secrets; since 18 December 2026 Dependabot's pull requests run the suite like any other. A pull
+request from a fork gets no secrets; there the jobs post a notice and pass without running. The
+test step can reach the Docker daemon, so code in an updated test dependency could read the token
+from the LocalStack container. The token opens the LocalStack account, not an AWS account. The
+LocalStack image is pinned by digest.
 
 **The first CI run** was on pull request #1, on 18 December 2026, at commit `45d355c`. Every check
 passed: 14 passed and the push-only `Release` job was skipped. The vendored-files job reproduced
