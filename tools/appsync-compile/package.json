@@ -2,7 +2,7 @@
   "dependencies": {
     "@aws-amplify/graphql-transformer": "1.8.7",
     "@aws-amplify/graphql-transformer-core": "2.11.3",
-    "aws-cdk-lib": "2.189.1",
+    "aws-cdk-lib": "2.279.0",
     "constructs": "^10.3.0",
     "graphql-ttl-transformer": "2.0.2"
   },
