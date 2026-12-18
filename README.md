@@ -167,7 +167,10 @@ cost follows your organization's activity. `cloudtrail_audit_logs` narrows it to
 or stops ingestion with `none`, and `cloudtrail_event_data_store_arn` uses an existing store instead.
 AWS closed CloudTrail Lake to new customers on 31 May 2026
 ([notice](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-lake-service-availability-change.html));
-if your organization doesn't use it yet, read the notice before relying on the default store.
+if your organization doesn't use it yet, read the notice before relying on the default store. The
+same notice says Lake now gets only critical bug fixes and security updates, won't ingest events
+from new accounts added to an organization, and recommends migrating to CloudWatch. TEAM queries
+this store for session activity, so that view depends on Lake.
 
 Deletion protection is on by default for the tables, the user pool and the event data store, so
 `destroy` stops on them, and the store keeps ingesting, until you set `deletion_protection` and
@@ -193,7 +196,8 @@ account past its 12-month AWS Free Tier. Its usage figures are estimates, not me
 The 50 free federated users are shared by every user pool in the account or organization. On an
 account still in its 12-month Free Tier, AppSync and Amplify cost nothing at this size; accounts
 opened since 15 July 2025 get Free Tier credits instead. The Lambda, X-Ray, CloudWatch Logs, SQS and
-KMS request lines assume the account has those monthly allowances to spare. Prices are
+KMS request lines assume the account has those monthly allowances to spare and that they continue
+after the 12-month Free Tier, which is not verified. Prices are
 AWS list prices read on 18 December 2026; where a page names a Region it is US East (N. Virginia).
 They differ by Region and change over time:
 [KMS](https://aws.amazon.com/kms/pricing/),
