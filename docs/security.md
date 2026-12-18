@@ -68,7 +68,9 @@ rejected them.
 `aws-cdk-lib` 2.189.1: the release `amplify-category-api` pins for the Amplify CLI. The API was
 regenerated. Two different templates with the same name are now a hard error in `compile.js`.
 **Verified:** the "Vendored files match upstream" job regenerated the API from upstream's commit on
-18 December 2026 with no difference. **Not verified:** the effect on a live API.
+18 December 2026 with no difference. **Not verified:** the effect on a live API. **Later:** after
+v0.1.0, `aws-cdk-lib` moved to 2.251.0, the newest release this transformer compiles with, to clear
+Dependabot alerts; the regenerated API is identical.
 
 ### 2. The caller's token was passed to every function behind the API
 

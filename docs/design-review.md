@@ -50,10 +50,11 @@ generated Lambda invoke templates, so the caller's token never reaches a functio
 
 The API's resolvers exist only after the Amplify CLI expands the schema. `tools/appsync-compile`
 runs that expansion without an account, with upstream's feature flags, and writes a manifest and
-the templates that `appsync.tf` loops over. The transformer is pinned at 1.8.7, with core 2.11.3
-and `aws-cdk-lib` 2.189.1, because that is what `amplify-category-api` pins for the CLI. The first
-build used 2.5.3, and the security review found that it generated pipelines that would have
-rejected four mutations (finding 1).
+the templates that `appsync.tf` loops over. The transformer is pinned at 1.8.7, with core 2.11.3,
+because that is what `amplify-category-api` pins for the CLI. `aws-cdk-lib` is at 2.251.0, the
+newest release that transformer compiles with, and it writes the same files as the CLI's 2.189.1.
+The first build used 2.5.3, and the security review found that it generated pipelines that would
+have rejected four mutations (finding 1).
 
 ### `__TOKEN__` placeholders, replaced with `replace()`
 

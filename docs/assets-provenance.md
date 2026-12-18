@@ -36,7 +36,7 @@ at that commit is MIT No Attribution, Copyright Amazon.com, Inc. or its affiliat
 
 The generated API files come from upstream's schema through these npm packages, pinned in
 `tools/appsync-compile/package.json` and its lock file: `@aws-amplify/graphql-transformer` 1.8.7,
-`@aws-amplify/graphql-transformer-core` 2.11.3, `aws-cdk-lib` 2.189.1, `graphql-ttl-transformer`
+`@aws-amplify/graphql-transformer-core` 2.11.3, `aws-cdk-lib` 2.251.0, `graphql-ttl-transformer`
 2.0.2 and `constructs` (`^10.3.0`, resolved in the lock). Their licences were not checked for this
 page; the generated files are listed under upstream's licence in `NOTICE`.
 
