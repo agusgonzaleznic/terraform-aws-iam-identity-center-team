@@ -162,7 +162,7 @@ with the matching `.tf` files. The scripts do not do that.
 
 ## Continuous integration
 
-Three workflows run on every pull request to `main` and every push to `main`. None has credentials
+Two workflows run on every pull request to `main` and every push to `main`. Neither has credentials
 for an AWS account. Actions and shared workflows are pinned to full commit SHAs with the release in
 a comment; Dependabot proposes updates weekly for Terraform, Go modules and GitHub Actions, and a
 Renovate configuration is also present.
@@ -173,18 +173,20 @@ Renovate configuration is also present.
 | `pipeline.yml` | `<tool> · validate · <dir>` (6 jobs) | `init -backend=false -upgrade` and `validate` in the root, the submodule and `examples/basic`, with each tool |
 | `pipeline.yml` | `<tool> · test (mocked provider)` (2 jobs) | The mocked tests with each tool |
 | `pipeline.yml` | Vendored files match upstream | Checks out upstream at the commit in `UPSTREAM`, runs `tools/sync-upstream.sh`, fails on any `git diff` in `lambda/src`, `stepfunctions`, `appsync` and `UPSTREAM`, then runs `tools/build-lambdas.py --check` |
+| `pipeline.yml` | `<tool> · apply to LocalStack` (2 jobs) | The Terratest suite, with each tool |
 | `pipeline.yml` | Release | On a pull request, `Release / Check the version` says what the merge releases; on `main`, see [Release on merge](#release-on-merge) |
-| `localstack.yml` | `<tool> · apply to LocalStack` (2 jobs) | The Terratest suite, with each tool |
 | `markdown-lint.yml` | Markdown / markdownlint | Every Markdown file, with the shared rules of github-reusable-workflows v1.17.0 |
 
-`localstack.yml` reads the auth token from the secret `LOCALSTACK_TOKEN`, and gives it only to the
+The LocalStack jobs read the auth token from the secret `LOCALSTACK_TOKEN`, and give it only to the
 step that checks for it and the step that starts LocalStack. The secret is stored twice, as an
 Actions secret and as a Dependabot secret, because a Dependabot pull request gets only Dependabot
 secrets; since 18 December 2026 Dependabot's pull requests run the suite like any other. A pull
-request from a fork gets no secrets; there the jobs post a notice and pass without running. The
+request from a fork gets no secrets; there the jobs post a notice and pass without running.
+Anywhere else a missing token fails the jobs, because on `main` the release waits for them. The
 test step can reach the Docker daemon, so code in an updated test dependency could read the token
 from the LocalStack container. The token opens the LocalStack account, not an AWS account. The
-LocalStack image is pinned by digest.
+LocalStack image is pinned by digest. Until 20 December 2026 these jobs ran in a workflow of their
+own, `localstack.yml`, and a release didn't wait for them.
 
 **The first CI run** was on pull request #1, on 18 December 2026, at commit `45d355c`. Every check
 passed: 14 passed and the push-only `Release` job was skipped. The vendored-files job reproduced
@@ -205,10 +207,12 @@ a release by hand.
 2. The version comes from the newest tag: the next minor version, or the next major one when a
    merged pull request carries the label `breaking`. A new upstream release that changes inputs,
    outputs or resource names gets that label.
-3. On the merge, once the format check, validation, tests and the vendored-files check pass on
-   `main`, the `Release` job tags the version and starts `release.yml` on the tag, which publishes
-   the GitHub release with notes listing the pull requests merged since the previous tag. The
-   release carries no files. The Terraform Registry reads the tag through the repository webhook.
+3. On the merge, once the format check, validation, the mocked tests, the vendored-files check and
+   both LocalStack applies pass on `main`, the `Release` job tags the version and starts
+   `release.yml` on the tag, which publishes the GitHub release with notes listing the pull requests
+   merged since the previous tag. The release carries no files. The Terraform Registry reads the tag
+   through the repository webhook. If a LocalStack apply fails on `main`, nothing is released until
+   a re-run of the failed jobs passes.
 4. A release that fails turns the run on `main` red.
 
 **The first release is v0.1.0,** while the module is unproven in a real AWS account. Both Release

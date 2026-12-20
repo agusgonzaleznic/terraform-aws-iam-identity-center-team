@@ -536,10 +536,8 @@ environment variables and permissions, and `amplify/backend/custom` with the mat
 
 ## 🧪 What CI checks
 
-Two workflows run on every push to `main` and every pull request to `main`, with Terraform 1.17.3
-and OpenTofu 1.13.11. Neither has credentials for an AWS account.
-
-`.github/workflows/pipeline.yml`:
+`.github/workflows/pipeline.yml` runs these jobs on every push to `main` and every pull request to
+`main`, with Terraform 1.17.3 and OpenTofu 1.13.11. It has no credentials for an AWS account.
 
 | Job | Runs |
 |---|---|
@@ -547,21 +545,17 @@ and OpenTofu 1.13.11. Neither has credentials for an AWS account.
 | Validate, for each tool (6 jobs) | `init -backend=false -upgrade` and `validate` in the root, in `modules/delegated-admin` and in `examples/basic` |
 | Test, for each tool (2 jobs) | `terraform test` or `tofu test`, which applies the whole module against a mocked AWS provider in four configurations |
 | Vendored files match upstream | Checks out upstream at the commit in `UPSTREAM`, regenerates the Lambda sources, the state machines and the API artifacts, and fails on any difference. Then rebuilds every Lambda zip from hash-pinned dependencies and compares the files inside with the committed zips |
-| Release | On a pull request, says what the merge releases; on `main`, tags and releases it |
-
-`.github/workflows/localstack.yml`:
-
-| Job | Runs |
-|---|---|
 | Apply to LocalStack, for each tool (2 jobs) | The [Terratest](https://terratest.gruntwork.io/) suite in `test/`: applies `examples/localstack` to a LocalStack container, checks what exists through the AWS APIs, plans again and destroys |
+| Release | On a pull request, says what the merge releases; on `main`, once every job above passes, tags and releases it |
 
 The Terratest suite asks LocalStack, not the plan, whether every table, log group, queue and topic
 uses the module's key, whether every function has tracing, the dead-letter queue and its own role,
 whether the API has each resolver of the manifest with the right admin roles and no token passed
 on, whether the user pool refuses self sign-up and password flows, and whether each state machine's
 role is tied to that state machine. It needs the LocalStack image with the paid services, so the
-workflow reads the token from the repository secret `LOCALSTACK_TOKEN`. A pull request from a fork
-gets no secrets, and there the job says so and passes without running.
+jobs read the token from the repository secret `LOCALSTACK_TOKEN`. A pull request from a fork gets
+no secrets, and there the jobs say so and pass without running; anywhere else a missing token fails
+them.
 
 What none of this proves:
 

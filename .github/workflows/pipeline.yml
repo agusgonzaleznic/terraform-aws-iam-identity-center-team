@@ -1,12 +1,13 @@
-# Checks the format, validates the module, its submodule and its example, and runs the module's
-# tests against a mocked AWS provider, with Terraform and with OpenTofu, on every pull request and
-# every push to main. Nothing here has AWS credentials and nothing is created in an AWS account.
+# Checks the format, validates the module, its submodule and its example, runs the module's tests
+# against a mocked AWS provider, and applies the whole module to LocalStack with Terratest, each with
+# Terraform and with OpenTofu, on every pull request and every push to main. Nothing here has AWS
+# credentials and nothing is created in an AWS account.
 #
 # The merge is the release. On a pull request, "Release / Check the version" says which version the
-# merge releases. On main, once the checks pass, the Release job tags the next version when what
-# ships changed since the newest tag, and starts release.yml on the tag, which publishes the GitHub
-# release. The Terraform Registry reads the tag through the repository webhook. Nobody pushes a tag
-# by hand.
+# merge releases. On main, once every check here passes, the LocalStack applies included, the Release
+# job tags the next version when what ships changed since the newest tag, and starts release.yml on
+# the tag, which publishes the GitHub release. The Terraform Registry reads the tag through the
+# repository webhook. Nobody pushes a tag by hand.
 
 name: Terraform / OpenTofu
 
@@ -157,6 +158,102 @@ jobs:
       - name: Rebuild the Lambda zips and compare their contents
         run: python tools/build-lambdas.py --check
 
+  # Applies the whole module to LocalStack with Terratest and checks what was created. This is the only
+  # check that sends the module's requests to something that answers like AWS: the mocked tests above
+  # never leave the runner. LocalStack does not emulate CloudTrail Lake, so the event data store is the
+  # one resource this job never creates. Nothing here touches an AWS account.
+  #
+  # It needs the LocalStack image with the paid services, because Cognito, AppSync and Amplify are not
+  # in the free one. The auth token is the secret LOCALSTACK_TOKEN, stored twice: as an Actions secret,
+  # and as a Dependabot secret because a Dependabot pull request gets only Dependabot secrets. A pull
+  # request from a fork gets no secrets, so there the jobs say so and pass without running. Anywhere
+  # else a missing token fails the job, because on main the release waits for it.
+  terratest:
+    name: ${{ matrix.tool }} · apply to LocalStack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Pinned by digest: the tag alone can be moved.
+      LOCALSTACK_IMAGE: "localstack/localstack-pro:2026.12.0@sha256:f059040ff2411b452c1970e7f2ec4cb6e790e3db1b983031f8776018d770042e"
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [terraform, tofu]
+    steps:
+      # Only the two steps that need the token get it in their environment. The actions, Terraform
+      # and the tests don't, though the tests can reach the Docker daemon that runs LocalStack.
+      - name: Check for the LocalStack token
+        id: token
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_TOKEN }}
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ -n "$LOCALSTACK_AUTH_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$FROM_FORK" = "true" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::A pull request from a fork gets no secrets, so the LocalStack tests did not run."
+          else
+            echo "::error::The secret LOCALSTACK_TOKEN is missing. Only a pull request from a fork may skip the LocalStack tests."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        if: steps.token.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        if: steps.token.outputs.present == 'true' && matrix.tool == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Setup OpenTofu
+        if: steps.token.outputs.present == 'true' && matrix.tool == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
+      - name: Setup Go
+        if: steps.token.outputs.present == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: test/go.mod
+          cache-dependency-path: test/go.sum
+
+      - name: Start LocalStack
+        if: steps.token.outputs.present == 'true'
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_TOKEN }}
+        run: |
+          # LocalStack needs the Docker socket even to create a Lambda function.
+          docker run -d --name localstack -p 4566:4566 -e LOCALSTACK_AUTH_TOKEN \
+            -v /var/run/docker.sock:/var/run/docker.sock "$LOCALSTACK_IMAGE"
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4566/_localstack/health >/dev/null; then
+              echo "LocalStack is ready"; exit 0
+            fi
+            echo "Waiting for LocalStack... ($i)"; sleep 5
+          done
+          echo "LocalStack did not become ready in time" >&2
+          docker logs localstack | tail -50
+          exit 1
+
+      - name: Apply the module and check it
+        if: steps.token.outputs.present == 'true'
+        env:
+          TERRAFORM_BINARY: ${{ matrix.tool }}
+        run: go test -v -count=1 -timeout 40m ./...
+        working-directory: test
+
+      - name: LocalStack log
+        if: failure() && steps.token.outputs.present == 'true'
+        run: docker logs localstack 2>&1 | tail -200
+
   # The version comes from the tags: the next minor version, or the next major one when a merged pull
   # request has the label "breaking". The registry shows README.md, so it ships too.
   # With no tag yet the first one is 0.1.0, while the module is unproven in a real AWS account.
@@ -197,11 +294,13 @@ jobs:
         .github/workflows/release.yml
 
   # Tags the next version on the merge when what ships changed, then runs release.yml on the tag and
-  # waits for it. A release that fails turns this run red.
+  # waits for it. It waits for every check above, both LocalStack applies included, so a merge whose
+  # LocalStack apply fails releases nothing until a re-run passes. A release that fails turns this run
+  # red.
   release:
     name: Release
     if: github.event_name == 'push'
-    needs: [check-format, validations, tests, vendored]
+    needs: [check-format, validations, tests, vendored, terratest]
     uses: agusgonzaleznic/github-reusable-workflows/.github/workflows/version-tag.yml@3fcc39c1392ae6b43cb7365346ff519e8c5fb59f # v1.17.0
     permissions:
       contents: write
