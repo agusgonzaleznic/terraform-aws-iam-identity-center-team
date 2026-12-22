@@ -444,6 +444,7 @@ No modules.
 | [aws_iam_role_policy.appsync_data_sources](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.appsync_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.pre_token_generation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_kms_alias.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
 | [aws_kms_key.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
@@ -464,6 +465,7 @@ No modules.
 | [aws_iam_policy_document.kms](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lambda_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.pre_token_generation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.sfn](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.sfn_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
@@ -605,6 +607,7 @@ switched off in the code, each with its reason next to it:
 | `CKV_AWS_117`, functions inside a VPC | `lambda.tf` | The functions only call AWS APIs. A VPC would add NAT or endpoints and protect nothing |
 | `CKV_AWS_272`, code signing | `lambda.tf` | It needs a signing profile and signed zips, which you would have to own |
 | `CKV_AWS_109`, `CKV_AWS_111` and `CKV_AWS_356`, wildcard resources | `kms.tf` | The document is the key's own policy, where the only resource is the key |
+| `CKV_AWS_356`, wildcard resources | `lambda.tf` | The pre token generation function reads Identity Center on every resource, as upstream grants it |
 | `CKV_SECRET_6`, a high-entropy string | `lambda.tf` | It's `team06dbb7fcPreTokenGeneration`, the folder name upstream gives a function |
 
 Neither scanner reported the wildcard IAM statements listed
