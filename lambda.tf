@@ -128,10 +128,6 @@ locals {
 
   # IAM statements per function, beyond logging and API access.
   lambda_statements = {
-    team06dbb7fcPreTokenGeneration = [
-      { actions = ["dynamodb:GetItem"], resources = [local.table_arns["Settings"]] },
-      { actions = ["identitystore:GetUserId", "identitystore:GetGroupId", "identitystore:ListGroupMembershipsForMember", "sso:ListInstances"], resources = ["*"] },
-    ]
     teamGetPermissionSets = [local.iam_permission_sets_read]
     teamListGroups        = [{ actions = ["identitystore:ListGroupMemberships", "sso:ListInstances"], resources = ["*"] }]
     teamNotifications = [
@@ -244,7 +240,7 @@ resource "aws_iam_role" "lambda" {
 }
 
 data "aws_iam_policy_document" "lambda" {
-  for_each = local.lambda_functions
+  for_each = { for k, v in local.lambda_functions : k => v if k != local.pre_token_generation }
 
   statement {
     sid       = "Logs"
@@ -283,11 +279,52 @@ data "aws_iam_policy_document" "lambda" {
 }
 
 resource "aws_iam_role_policy" "lambda" {
-  for_each = local.lambda_functions
+  for_each = data.aws_iam_policy_document.lambda
 
   name   = "function"
   role   = aws_iam_role.lambda[each.key].id
-  policy = data.aws_iam_policy_document.lambda[each.key].json
+  policy = each.value.json
+}
+
+# Declared apart from the others, like the function: Lambda checks the
+# dead-letter permission when it creates a function, and the other policies
+# need the API, which needs the user pool, which needs this function.
+data "aws_iam_policy_document" "pre_token_generation" {
+  #checkov:skip=CKV_AWS_356:Upstream grants these Identity Center reads on every resource.
+
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.lambda[local.pre_token_generation].arn}:*"]
+  }
+
+  statement {
+    sid       = "Tracing"
+    actions   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "DeadLetters"
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.lambda_dead_letters.arn]
+  }
+
+  statement {
+    actions   = ["dynamodb:GetItem"]
+    resources = [local.table_arns["Settings"]]
+  }
+
+  statement {
+    actions   = ["identitystore:GetUserId", "identitystore:GetGroupId", "identitystore:ListGroupMembershipsForMember", "sso:ListInstances"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "pre_token_generation" {
+  name   = "function"
+  role   = aws_iam_role.lambda[local.pre_token_generation].id
+  policy = data.aws_iam_policy_document.pre_token_generation.json
 }
 
 resource "aws_lambda_function" "this" {
@@ -321,7 +358,7 @@ resource "aws_lambda_function" "this" {
 
   tags = local.tags
 
-  depends_on = [aws_cloudwatch_log_group.lambda]
+  depends_on = [aws_cloudwatch_log_group.lambda, aws_iam_role_policy.lambda]
 }
 
 # Declared apart from the others: the user pool needs this function, and the
@@ -361,7 +398,7 @@ resource "aws_lambda_function" "pre_token_generation" {
 
   tags = local.tags
 
-  depends_on = [aws_cloudwatch_log_group.lambda]
+  depends_on = [aws_cloudwatch_log_group.lambda, aws_iam_role_policy.pre_token_generation]
 }
 
 # The router reacts to every change of a request; the log collector to every
