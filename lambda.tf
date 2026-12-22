@@ -42,6 +42,10 @@ locals {
   lambda_role_names = { for k, v in local.lambda_names : k => "${v}-lambda" }
   lambda_arns       = { for k, v in local.lambda_names : k => "arn:${local.partition}:lambda:${local.region}:${local.account_id}:function:${v}" }
 
+  # Every function but the pre token generation trigger, which the user pool
+  # needs, so it is declared on its own with its own policy.
+  lambda_functions_except_pre_token = { for k, v in local.lambda_functions : k => v if k != local.pre_token_generation }
+
   table_names = { for k, v in aws_dynamodb_table.this : k => v.name }
   table_arns  = { for k, v in aws_dynamodb_table.this : k => v.arn }
 
@@ -240,7 +244,7 @@ resource "aws_iam_role" "lambda" {
 }
 
 data "aws_iam_policy_document" "lambda" {
-  for_each = { for k, v in local.lambda_functions : k => v if k != local.pre_token_generation }
+  for_each = local.lambda_functions_except_pre_token
 
   statement {
     sid       = "Logs"
@@ -279,11 +283,11 @@ data "aws_iam_policy_document" "lambda" {
 }
 
 resource "aws_iam_role_policy" "lambda" {
-  for_each = data.aws_iam_policy_document.lambda
+  for_each = local.lambda_functions_except_pre_token
 
   name   = "function"
   role   = aws_iam_role.lambda[each.key].id
-  policy = each.value.json
+  policy = data.aws_iam_policy_document.lambda[each.key].json
 }
 
 # Declared apart from the others, like the function: Lambda checks the
@@ -328,7 +332,7 @@ resource "aws_iam_role_policy" "pre_token_generation" {
 }
 
 resource "aws_lambda_function" "this" {
-  for_each = { for k, v in local.lambda_functions : k => v if k != local.pre_token_generation }
+  for_each = local.lambda_functions_except_pre_token
 
   #checkov:skip=CKV_AWS_115:Reserving concurrency for 21 functions can exceed a new account's quota and would throttle sign-in.
   #checkov:skip=CKV_AWS_117:The functions only call AWS APIs. A VPC would add NAT or endpoints and protect nothing.
