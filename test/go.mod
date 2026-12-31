@@ -3,7 +3,7 @@ module github.com/agusgonzaleznic/terraform-aws-iam-identity-center-team/test
 go 1.26.0
 
 require (
-	github.com/aws/aws-sdk-go-v2 v1.51.1
+	github.com/aws/aws-sdk-go-v2 v1.51.2
 	github.com/aws/aws-sdk-go-v2/config v1.34.2
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.2
 	github.com/aws/aws-sdk-go-v2/service/appsync v1.64.2
@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.82.2
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.76.2
 	github.com/aws/aws-sdk-go-v2/service/iam v1.72.2
-	github.com/aws/aws-sdk-go-v2/service/kms v1.65.2
+	github.com/aws/aws-sdk-go-v2/service/kms v1.66.0
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.122.1
 	github.com/aws/aws-sdk-go-v2/service/sfn v1.55.2
 	github.com/aws/aws-sdk-go-v2/service/sns v1.50.2
@@ -27,8 +27,8 @@ require (
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.1 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.16 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.1.17 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.19 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.19 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.20 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.20 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.19 // indirect
 	github.com/aws/aws-sdk-go-v2/service/acm v1.38.2 // indirect
 	github.com/aws/aws-sdk-go-v2/service/autoscaling v1.66.1 // indirect
@@ -50,7 +50,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sso v1.41.2 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.2 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.57.2 // indirect
-	github.com/aws/smithy-go v1.31.2 // indirect
+	github.com/aws/smithy-go v1.32.0 // indirect
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.5 // indirect
